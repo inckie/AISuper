@@ -271,8 +271,31 @@ fun RenderWidget(
             val iconOnRight = style.iconPosition == "end" || style.iconPosition == "right"
 
             val isGhost = widget.classes.any { it.equals("ghost_button", ignoreCase = true) }
-            val variant = if (isGhost) zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Ghost
-                          else zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Default
+            val isSecondary = widget.classes.any {
+                it.equals("secondary_button", ignoreCase = true) ||
+                it.equals("back_button", ignoreCase = true)
+            }
+            val isOutline = widget.classes.any { it.equals("outline_button", ignoreCase = true) }
+            val isDestructive = widget.classes.any { it.equals("destructive_button", ignoreCase = true) }
+            val isCompact = widget.classes.any {
+                it.equals("compact_button", ignoreCase = true) ||
+                it.equals("torrent_action_pause", ignoreCase = true) ||
+                it.equals("torrent_action_resume", ignoreCase = true)
+            }
+
+            val variant = when {
+                isGhost -> zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Ghost
+                isDestructive -> zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Destructive
+                isOutline -> zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Outline
+                isSecondary -> zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Secondary
+                else -> zed.rainxch.rikkaui.components.ui.button.ButtonVariant.Default
+            }
+
+            val size = when {
+                style.iconOnly == true -> zed.rainxch.rikkaui.components.ui.button.ButtonSize.Icon
+                isCompact -> zed.rainxch.rikkaui.components.ui.button.ButtonSize.Sm
+                else -> zed.rainxch.rikkaui.components.ui.button.ButtonSize.Default
+            }
 
             val hasNoBreakClass = widget.classes.any {
                 it.equals("no_break", ignoreCase = true) ||
@@ -290,9 +313,9 @@ fun RenderWidget(
 
             Button(
                 onClick = { onAction(widget.action, widget.actionArgs) },
-                modifier = modifier.then(widget.layoutModifier()).applyStyleRule(style),
+                modifier = modifier.then(widget.layoutModifier()).applyStyleRule(style.copy(backgroundColor = null)),
                 variant = variant,
-                size = if (style.iconOnly == true) zed.rainxch.rikkaui.components.ui.button.ButtonSize.Icon else zed.rainxch.rikkaui.components.ui.button.ButtonSize.Default
+                size = size
             ) {
                 if (showIcon && !iconOnRight) {
                     AsyncImage(
