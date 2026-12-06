@@ -91,6 +91,11 @@ std::optional<cui_color> resolve_token_color(const nlohmann::json& tokens, const
     return std::nullopt;
 }
 
+cui_color contrast_foreground(cui_color bg) {
+    float lum = 0.2126f * bg.r + 0.7152f * bg.g + 0.0722f * bg.b;
+    return (lum < 140.0f) ? cui_color{255, 255, 255, 255} : cui_color{17, 24, 39, 255};
+}
+
 } // namespace
 
 std::optional<cui_color> parse_color(const std::string& raw) {
@@ -186,17 +191,21 @@ void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet,
     }
 
     std::string key = scheme + "|" + name + "|" + accent_str + "|" + danger_str;
-    if (key == in_out_theme_key) return;
-    in_out_theme_key = key;
-
-    cui_set_theme(ui, (scheme == "dark") ? CUI_THEME_DARK : CUI_THEME_LIGHT);
+    if (key != in_out_theme_key) {
+        in_out_theme_key = key;
+        cui_set_theme(ui, (scheme == "dark") ? CUI_THEME_DARK : CUI_THEME_LIGHT);
+    }
 
     cui_theme* theme = cui_theme_get(ui);
     if (theme) {
         if (auto tit = style_sheet.find("tokens"); tit != style_sheet.end()) {
             if (auto ac = resolve_token_color(*tit, "accentColor")) {
+                cui_color ac_fg = contrast_foreground(*ac);
                 theme->colors[CUI_TOKEN_ACCENT] = *ac;
                 theme->colors[CUI_TOKEN_ACCENT_STRONG] = *ac;
+                theme->colors[CUI_TOKEN_CONTROL_ON] = *ac;
+                theme->colors[CUI_TOKEN_ACCENT_FOREGROUND] = ac_fg;
+                theme->colors[CUI_TOKEN_CONTROL_GLYPH] = ac_fg;
             }
             if (auto dc = resolve_token_color(*tit, "destructiveColor")) {
                 theme->colors[CUI_TOKEN_DANGER] = *dc;

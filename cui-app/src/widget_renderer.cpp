@@ -205,6 +205,43 @@ std::pair<float, float> fit_dimensions(int img_w, int img_h, float max_w, float 
     return { std::max(1.0f, iw * scale), std::max(1.0f, ih * scale) };
 }
 
+cui_color auto_contrast_fg(cui_color bg) {
+    float lum = 0.2126f * bg.r + 0.7152f * bg.g + 0.0722f * bg.b;
+    return (lum < 140.0f) ? cui_color{255, 255, 255, 255} : cui_color{17, 24, 39, 255};
+}
+
+class ScopedButtonTheme {
+public:
+    explicit ScopedButtonTheme(cui_ctx* ui) : theme_(ui ? cui_theme_get(ui) : nullptr) {
+        if (theme_) {
+            accent_ = theme_->colors[CUI_TOKEN_ACCENT];
+            control_on_ = theme_->colors[CUI_TOKEN_CONTROL_ON];
+            accent_fg_ = theme_->colors[CUI_TOKEN_ACCENT_FOREGROUND];
+            control_glyph_ = theme_->colors[CUI_TOKEN_CONTROL_GLYPH];
+            radius_control_ = theme_->radius_control;
+        }
+    }
+    ~ScopedButtonTheme() {
+        if (theme_) {
+            theme_->colors[CUI_TOKEN_ACCENT] = accent_;
+            theme_->colors[CUI_TOKEN_CONTROL_ON] = control_on_;
+            theme_->colors[CUI_TOKEN_ACCENT_FOREGROUND] = accent_fg_;
+            theme_->colors[CUI_TOKEN_CONTROL_GLYPH] = control_glyph_;
+            theme_->radius_control = radius_control_;
+        }
+    }
+    cui_theme* theme() const { return theme_; }
+    ScopedButtonTheme(const ScopedButtonTheme&) = delete;
+    ScopedButtonTheme& operator=(const ScopedButtonTheme&) = delete;
+private:
+    cui_theme* theme_ = nullptr;
+    cui_color accent_{};
+    cui_color control_on_{};
+    cui_color accent_fg_{};
+    cui_color control_glyph_{};
+    float radius_control_ = 0.0f;
+};
+
 } // namespace
 
 WidgetRenderer::WidgetRenderer(CoreBridge& bridge, ImageCache& images)
@@ -581,15 +618,15 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             : "[]";
 
         cui_button_opts opts{};
+        bool has_solid_container = style.container_color.has_value() && style.container_color->a > 0;
+        bool has_transparent_container = style.container_color.has_value() && style.container_color->a == 0;
         if (has_class_ci(widget, {"destructive", "danger", "delete"})) {
             opts.variant = CUI_BUTTON_DANGER;
-        } else if (has_class_ci(widget, {"primary", "accent"})) {
-            opts.variant = CUI_BUTTON_PRIMARY;
-        } else if (has_class_ci(widget, {"outline"})) {
+        } else if (has_class_ci(widget, {"outline", "outline_button"})) {
             opts.variant = CUI_BUTTON_OUTLINE;
-        } else if (has_class_ci(widget, {"ghost"})) {
+        } else if (has_class_ci(widget, {"ghost", "ghost_button"}) || has_transparent_container) {
             opts.variant = CUI_BUTTON_GHOST;
-        } else if (style.container_color.has_value()) {
+        } else if (has_class_ci(widget, {"primary", "accent"}) || has_solid_container) {
             opts.variant = CUI_BUTTON_PRIMARY;
         } else {
             opts.variant = CUI_BUTTON_SECONDARY;
@@ -605,13 +642,28 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             opts.color = *style.text_color;
         }
 
+        ScopedButtonTheme btn_theme(ui);
+        if (cui_theme* theme = btn_theme.theme()) {
+            if (opts.variant == CUI_BUTTON_PRIMARY && has_solid_container) {
+                cui_color bg = *style.container_color;
+                cui_color fg = auto_contrast_fg(bg);
+                theme->colors[CUI_TOKEN_ACCENT] = bg;
+                theme->colors[CUI_TOKEN_CONTROL_ON] = bg;
+                theme->colors[CUI_TOKEN_ACCENT_FOREGROUND] = fg;
+                theme->colors[CUI_TOKEN_CONTROL_GLYPH] = fg;
+            }
+            if (style.corner_radius.has_value()) {
+                theme->radius_control = *style.corner_radius;
+            }
+        }
+
         if (!icon_url.empty()) {
-            cui_color icon_fg = cui_color_of(
-                ui,
-                style.text_color.value_or(
-                    (opts.variant == CUI_BUTTON_PRIMARY || opts.variant == CUI_BUTTON_DANGER)
-                        ? CUI_COLOR_ACCENT_FOREGROUND
-                        : CUI_COLOR_FOREGROUND));
+            cui_color fallback_fg = has_solid_container
+                ? auto_contrast_fg(*style.container_color)
+                : cui_color_of(ui, (opts.variant == CUI_BUTTON_PRIMARY || opts.variant == CUI_BUTTON_DANGER)
+                                       ? CUI_COLOR_ACCENT_FOREGROUND
+                                       : CUI_COLOR_FOREGROUND);
+            cui_color icon_fg = style.text_color.value_or(fallback_fg);
             CachedImage icon_img = images_.resolve(ui, icon_url, icon_fg, 64);
             bool icon_on_right = (to_lower(style.icon_position) == "end" ||
                                   to_lower(style.icon_position) == "right" ||

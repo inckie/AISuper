@@ -79,6 +79,15 @@ void install_unicode_fallback_fonts(cui_ctx* ui) {
             }
         }
     }
+    const char* sym_path = "C:/Windows/Fonts/seguisym.ttf";
+    if (std::filesystem::exists(sym_path)) {
+        cui_font sf = cui_font_load_file(ui, sym_path);
+        if (sf >= 0) {
+            cui_font_add_fallback(ui, CUI_FONT_BODY, sf);
+            cui_font_add_fallback(ui, CUI_FONT_MEDIUM, sf);
+            cui_font_add_fallback(ui, CUI_FONT_DISPLAY, sf);
+        }
+    }
 #elif defined(__APPLE__)
     const char* path = "/System/Library/Fonts/Supplemental/Arial.ttf";
     if (std::filesystem::exists(path)) {
