@@ -22,6 +22,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -534,13 +535,28 @@ fun RenderWidget(
             val resolvedProgress = widget.progressId
                 ?.let { values[it]?.floatOrNull() }
                 ?: widget.progress
-            val indicatorModifier = modifier.then(widget.layoutModifier()).applyStyleRule(style)
+            val indicatorColor = parseColorOrNull(style.containerColor ?: style.textColor)
+                ?: ProgressIndicatorDefaults.linearColor
+            val trackColor = parseColorOrNull(style.backgroundColor)
+                ?: ProgressIndicatorDefaults.linearTrackColor
+            val indicatorModifier = modifier
+                .then(widget.layoutModifier())
+                .applyStyleRule(style.copy(backgroundColor = null))
 
             if (widget.indeterminate || resolvedProgress == null) {
-                LinearProgressIndicator(modifier = indicatorModifier)
+                LinearProgressIndicator(
+                    modifier = indicatorModifier,
+                    color = indicatorColor,
+                    trackColor = trackColor
+                )
             } else {
                 val clamped = resolvedProgress.coerceIn(0f, 1f)
-                LinearProgressIndicator(progress = { clamped }, modifier = indicatorModifier)
+                LinearProgressIndicator(
+                    progress = { clamped },
+                    modifier = indicatorModifier,
+                    color = indicatorColor,
+                    trackColor = trackColor
+                )
             }
         }
 
