@@ -29,7 +29,7 @@ androidx-lifecycle = "2.11.0"
 androidx-annotation = "1.11.0"
 kotlinx-datetime = "0.8.0"
 kotlinx-browser = "0.6.1"
-keight = "0.0.07"
+keight = "0.0.08"
 quickjsKt = "1.1.2"
 composemediaplayerAudio = "0.11.4"
 

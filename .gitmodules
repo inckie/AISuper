@@ -1,4 +1,4 @@
 [submodule "keight"]
 	path = externals/keight
 	url = https://github.com/inckie/keight.git
-	branch = gradle-upgrade
+	branch = main
