@@ -5,6 +5,7 @@ agp = "9.5.3"
 #noinspection AndroidGradlePluginVersion
 agpKmp = "9.5.3"
 android-compileSdk = "37"
+android-compileSdkMinor = "1"
 android-minSdk = "24"
 android-targetSdk = "36"
 androidx-activity = "1.13.0"
