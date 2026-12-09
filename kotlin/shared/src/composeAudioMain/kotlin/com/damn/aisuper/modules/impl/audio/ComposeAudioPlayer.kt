@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Audio player implementation using ComposeMediaPlayer.
@@ -93,7 +94,7 @@ class ComposeAudioPlayer(
         stopTicker()
         tickerJob = scope.launch {
             while (isActive) {
-                delay(500)
+                delay(500.milliseconds)
                 updateStateFromPlayer()
             }
         }

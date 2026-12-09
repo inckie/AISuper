@@ -95,13 +95,13 @@ fun inspectAndroidZipFile(zipFile: File): AndroidZipManifestLocation? {
         entriesByName["files/applet.json"]?.let {
             return AndroidZipManifestLocation("", "files/applet.json", read(it))
         }
-        for ((name, entry) in entriesByName) {
+        for ([name, entry] in entriesByName) {
             val parts = name.split('/')
             if (parts.size == 2 && parts[1] == "applet.json") {
                 return AndroidZipManifestLocation("${parts[0]}/", "applet.json", read(entry))
             }
         }
-        for ((name, entry) in entriesByName) {
+        for ([name, entry] in entriesByName) {
             val parts = name.split('/')
             if (parts.size == 3 && parts[1] == "files" && parts[2] == "applet.json") {
                 return AndroidZipManifestLocation("${parts[0]}/", "files/applet.json", read(entry))

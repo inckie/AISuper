@@ -16,6 +16,8 @@ import androidx.core.graphics.drawable.IconCompat
 import com.damn.aisuper.MainActivity
 import java.io.File
 import kotlin.math.abs
+import androidx.core.net.toUri
+import androidx.core.graphics.createBitmap
 
 object AndroidShortcutHelper {
     const val ACTION_LAUNCH_APPLET = "com.damn.aisuper.ACTION_LAUNCH_APPLET"
@@ -90,7 +92,7 @@ object AndroidShortcutHelper {
     suspend fun ensurePersistentSourceRef(context: Context, entry: AppletEntry): String {
         val ref = runCatching { decodeAndroidAppletRef(entry.sourceRef) }.getOrNull() ?: return entry.sourceRef
         if (ref is AndroidAppletRef.SafZip) {
-            val uri = Uri.parse(ref.documentUri)
+            val uri = ref.documentUri.toUri()
             val hasPersisted = context.contentResolver.persistedUriPermissions.any {
                 it.uri == uri && it.isReadPermission
             }
@@ -130,7 +132,7 @@ object AndroidShortcutHelper {
 
     private fun createMonogramBitmap(entry: AppletEntry): Bitmap {
         val size = 192
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
         val bgColor = palette[abs(entry.id.hashCode()) % palette.size]
         canvas.drawColor(bgColor)

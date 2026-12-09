@@ -7,6 +7,8 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
+import androidx.core.net.toUri
+import androidx.core.content.edit
 
 object AndroidAppletScanner {
     private const val PREFS_NAME = "aisuper_host_prefs"
@@ -26,7 +28,7 @@ object AndroidAppletScanner {
             .getString(KEY_DEFAULT_TREE_URI, null)
             ?.takeIf { it.isNotBlank() }
             ?: return null
-        val uri = Uri.parse(raw)
+        val uri = raw.toUri()
         val persisted = context.contentResolver.persistedUriPermissions.any {
             it.uri == uri && it.isReadPermission
         }
@@ -54,16 +56,16 @@ object AndroidAppletScanner {
         } catch (_: SecurityException) {
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_DEFAULT_TREE_URI, treeUri.toString())
-            .apply()
+            .edit {
+                putString(KEY_DEFAULT_TREE_URI, treeUri.toString())
+            }
     }
 
     fun clearDefaultDirectoryTreeUri(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_DEFAULT_TREE_URI)
-            .apply()
+            .edit {
+            remove(KEY_DEFAULT_TREE_URI)
+            }
     }
 
     fun scanDefaultDirectory(context: Context): List<AppletEntry> {
@@ -120,7 +122,7 @@ object AndroidAppletScanner {
         }
 
         is AndroidAppletRef.SafDirectory -> {
-            val treeUri = Uri.parse(ref.treeUri)
+            val treeUri = ref.treeUri.toUri()
             val provider = AndroidSafDirectoryAppletProvider(context.applicationContext, treeUri, ref.documentId)
             val manifestBytes = runBlockingRead(provider, ref.entryPath)
             val manifest = parseAppletManifestBytes(manifestBytes)
@@ -142,7 +144,7 @@ object AndroidAppletScanner {
         }
 
         is AndroidAppletRef.SafZip -> {
-            val uri = Uri.parse(ref.documentUri)
+            val uri = ref.documentUri.toUri()
             val provider = AndroidUriZipAppletProvider(context.applicationContext, uri, ref.rootPrefix)
             val manifestBytes = runBlockingRead(provider, ref.entryPath)
             val manifest = parseAppletManifestBytes(manifestBytes)
@@ -271,7 +273,7 @@ object AndroidAppletScanner {
                 add(sub to "applet.json")
             }
         }
-        for ((root, entryPath) in candidates) {
+        for ([root, entryPath] in candidates) {
             val manifestFile = File(root, entryPath)
             if (manifestFile.isFile) {
                 val manifest = parseAppletManifestBytes(manifestFile.readBytes())

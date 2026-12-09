@@ -2,7 +2,6 @@
     ExperimentalNativeApi::class,
     ExperimentalForeignApi::class,
     ExperimentalCoroutinesApi::class,
-    ExperimentalSerializationApi::class,
     ExperimentalAtomicApi::class
 )
 
@@ -132,7 +131,7 @@ private class NativeSession(
         }
 
         scope.launch {
-            combine(featureStateFlow, hostStateFlow) { (feature, values, layout), (styleSheet, framework, modal) ->
+            combine(featureStateFlow, hostStateFlow) { [feature, values, layout], [styleSheet, framework, modal] ->
                 NativeSessionSnapshot(
                     sessionId = id,
                     reason = "update",

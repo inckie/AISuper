@@ -2,6 +2,7 @@ package com.damn.aisuper.storage
 
 import android.content.Context
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
+import androidx.core.content.edit
 
 internal actual class PlatformPersistentStringStore actual constructor(
     private val namespace: String
@@ -20,7 +21,7 @@ internal actual class PlatformPersistentStringStore actual constructor(
     actual suspend fun put(key: String, value: String) {
         val preferences = prefs()
         if (preferences != null) {
-            preferences.edit().putString(key, value).apply()
+            preferences.edit {putString(key, value)}
         } else {
             fallback[key] = value
         }
@@ -29,7 +30,7 @@ internal actual class PlatformPersistentStringStore actual constructor(
     actual suspend fun remove(key: String) {
         val preferences = prefs()
         if (preferences != null) {
-            preferences.edit().remove(key).apply()
+            preferences.edit { remove(key) }
         } else {
             fallback.remove(key)
         }
