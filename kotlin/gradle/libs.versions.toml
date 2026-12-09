@@ -21,7 +21,7 @@ android-targetSdk = "36"
 composeHotReload = "1.3.0"
 material3 = "1.13.0"
 rikkaui = "0.3.0"
-coil = "3.6.3"
+coil = "3.7.0"
 glance = "1.2.0"
 androidx-lifecycle = "2.11.0"
 
@@ -30,7 +30,7 @@ androidx-annotation = "1.11.0"
 kotlinx-datetime = "0.8.0"
 kotlinx-browser = "0.6.1"
 keight = "0.0.08"
-quickjsKt = "1.1.2"
+quickjsKt = "1.1.3"
 composemediaplayerAudio = "0.11.4"
 
 # :lanternaApp
