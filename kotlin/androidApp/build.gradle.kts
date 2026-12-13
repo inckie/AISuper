@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+apply(from = rootProject.file("gradle/signing.gradle.kts"))
+
+@Suppress("UNCHECKED_CAST")
+val signingConfigMap = project.extra["signingConfigMap"] as? Map<String, String>
+
 android {
     namespace = "com.damn.aisuper.androidapp"
     compileSdk {
@@ -25,11 +30,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (signingConfigMap != null) {
+            create("config") {
+                storeFile = file(signingConfigMap.getValue("keystore_path"))
+                storePassword = signingConfigMap.getValue("keystore_password")
+                keyAlias = signingConfigMap.getValue("key_alias")
+                keyPassword = signingConfigMap.getValue("key_password")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("config") ?: signingConfigs.getByName("debug")
+        }
+        getByName("debug") {
+            signingConfig = signingConfigs.findByName("config") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -43,9 +63,20 @@ android {
     }
 }
 
+val samsungHealthAar = (findProperty("samsungHealthAarPath")?.toString()
+    ?: System.getenv("SAMSUNG_HEALTH_AAR_PATH"))
+    ?.takeIf { it.isNotBlank() }
+    ?.let { file(it) }
+    ?: rootProject.file("../externals/samsung-health-data-api-1.1.0.aar")
+
 dependencies {
     implementation(project(":composeApp"))
     implementation(project(":shared"))
+    if (samsungHealthAar.exists()) {
+        implementation(files(samsungHealthAar))
+        implementation(libs.gson)
+        implementation(libs.kotlin.parcelize.runtime)
+    }
     debugImplementation(libs.compose.uiTooling)
     debugImplementation(libs.compose.uiToolingPreview)
 }

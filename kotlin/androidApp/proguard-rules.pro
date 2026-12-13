@@ -108,3 +108,7 @@
 # Don't obfuscate standard methods expected by reflection in Compose
 -keep,allowobfuscation interface androidx.compose.runtime.internal.StabilityInferred
 
+# Optional Samsung Health factory loaded via Class.forName when AAR is bundled
+-dontwarn com.damn.aisuper.modules.impl.samsunghealth.android.AndroidSamsungHealthFeatureModuleFactory
+-keep class com.damn.aisuper.modules.impl.samsunghealth.android.AndroidSamsungHealthFeatureModuleFactory { *; }
+

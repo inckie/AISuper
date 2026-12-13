@@ -38,7 +38,8 @@ data class ModuleDefinition(
     val name: String,
     /** Inline JS module script path — used when type == "jsModule". */
     val script: String? = null,
-    val config: Map<String, String> = emptyMap()
+    val config: Map<String, String> = emptyMap(),
+    val optional: Boolean = false
 )
 
 @Serializable

@@ -19,3 +19,4 @@ captures
 node_modules/
 /.temp/
 **/androidApp/release/
+externals/samsung-health-data-api*.aar

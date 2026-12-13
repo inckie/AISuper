@@ -2,6 +2,7 @@ package com.damn.aisuper.modules
 
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.damn.aisuper.storage.StateStorage
+import com.damn.aisuper.util.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.JsonElement
 
@@ -62,7 +63,19 @@ class FeatureModuleHost(
      */
     suspend fun attach(contextFactory: (ModuleDefinition) -> FeatureModuleContext) {
         for (definition in definitions) {
-            val factory = factories[definition.type] ?: continue
+            val factory = factories[definition.type]
+            if (factory == null) {
+                if (definition.optional) {
+                    Logger.i("FeatureModule", definition.name) {
+                        "Optional module '${definition.name}' (type='${definition.type}') unavailable; skipping."
+                    }
+                } else {
+                    Logger.w("FeatureModule", definition.name) {
+                        "Required module '${definition.name}' (type='${definition.type}') is not registered; skipping."
+                    }
+                }
+                continue
+            }
             val module = factory.create(definition)
             module.attach(contextFactory(definition))
             modulesByName[definition.name] = module

@@ -7,6 +7,13 @@ plugins {
 kotlin {
     applyDefaultHierarchyTemplate()
 
+    val samsungHealthAar = (findProperty("samsungHealthAarPath")?.toString()
+        ?: System.getenv("SAMSUNG_HEALTH_AAR_PATH"))
+        ?.takeIf { it.isNotBlank() }
+        ?.let { file(it) }
+        ?: rootProject.file("../externals/samsung-health-data-api-1.1.0.aar")
+    val hasSamsungHealthSdk = samsungHealthAar.exists()
+
     android {
         namespace = "com.damn.aisuper.shared"
         compileSdk {
@@ -74,11 +81,17 @@ kotlin {
         androidMain {
             dependsOn(quickjsMain)
             dependsOn(composeAudioMain)
+            if (hasSamsungHealthSdk) {
+                kotlin.srcDir("src/androidSamsungHealthEnabled/kotlin")
+            }
             dependencies {
                 implementation(libs.androidx.annotation)
                 implementation(libs.androidx.core)
                 implementation(libs.androidx.activity)
                 implementation(libs.ktor.client.android)
+                if (hasSamsungHealthSdk) {
+                    compileOnly(files(samsungHealthAar))
+                }
             }
         }
 
