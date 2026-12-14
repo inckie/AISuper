@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:51:03.365744+00:00'
 id: applet-debugging-recipes-skill
-modified: '2026-12-14T04:22:59.107534+00:00'
+modified: '2026-12-14T05:10:24.474837+00:00'
 tags:
 - skills
 - debugging
@@ -55,7 +55,7 @@ The AISuper JVM captures all logs (including JS `console.log` and `console.error
 - If you're looking specifically for script errors, `logs_tail` with `count: 50` is the fastest way to get recent errors without being overwhelmed by network or layout logs.
 
 ## 5. UI Verification (`screenshot_take`)
-**Hint:** `screenshot_take` is desktop-only: it relies on `java.awt.Robot` to capture the application window bounds, and returns an error on Android (use the phone's own screenshot tooling there). If you receive an image but it shows "Loading Applet...", you may have captured the screenshot too quickly after an `applet_reload` or layout change.
+**Hint:** `screenshot_take` works on desktop (`java.awt.Robot` over the window bounds) and on Android (PixelCopy of the activity window, device pixel size). Use the same pixel coordinates for `input_tap`, `input_drag` and `input_scroll`. If you receive an image but it shows "Loading Applet...", you may have captured the screenshot too quickly after an `applet_reload` or layout change.
 **Recipe:** Always wait a few seconds (or check `logs_tail` to see if the layout rendering has finished) before calling `screenshot_take`.
 
 ## 6. Shell Input (`adb_shell_input`)

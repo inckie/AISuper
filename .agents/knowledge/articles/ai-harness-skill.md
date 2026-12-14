@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-14T04:41:17.781123+00:00'
+modified: '2026-12-14T05:10:22.104706+00:00'
 tags:
 - skills
 - mcp
@@ -30,7 +30,7 @@ http://127.0.0.1:8081/sse         # SSE; or POST http://127.0.0.1:8081/mcp for p
 ```
 On Android, file edits live in an **in-memory overlay** until you call `fs_commit` (see section 9).
 
-The server code is shared by both platforms: [[src:internals/mcp-server]], [[src:internals/mcp-tools]], [[src:internals/applet-fs]], [[src:internals/overlay-fs]]; the Android host and toggle logic is [[src:internals/android-mcp-host]].
+The server code is shared by both platforms: [[src:internals/mcp-server]], [[src:internals/mcp-tools]], [[src:internals/applet-fs]], [[src:internals/overlay-fs]]; the Android host (toggle, screenshot, touch input) is [[src:internals/android-mcp-host]].
 
 ## 2. MCP Tools Reference
 
@@ -54,10 +54,15 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `fs_discard` | None | Android overlay only: drops all in-memory changes; call `applet_reload` to run the on-disk version again. |
 | `layout_get` | None | Returns the current feature layout tree (as JSON). |
 | `ui_state_get` | None | Returns the current UI state (alias for `layout_get`). |
-| `screenshot_take` | None | Desktop only: takes a PNG screenshot of the JVM window. Returns as base64. On Android it returns an error; use the phone's own screenshot tooling. |
+| `screenshot_take` | None | Takes a PNG screenshot of the app window (desktop: JVM window via `java.awt.Robot`; Android: the activity window via PixelCopy, at device pixel size, e.g. 1080x2400). Returns base64. |
+| `input_tap` | `x`, `y` | Taps at window-relative pixel coordinates (same coordinate space as `screenshot_take`). |
+| `input_drag` | `startX`, `startY`, `endX`, `endY`, `durationMs` | Swipe/drag gesture, e.g. to scroll lists or horizontal rows. |
+| `input_scroll` | `amount`, `x`, `y` | Mouse-wheel scroll; positive scrolls down. `x`/`y` default to the window centre. |
 | `adb_shell_input` | `args` | Proxy for `adb shell input` (e.g., `tap x y`), run on the host machine (desktop server only in practice). |
 
-Window/input tools (`window_*`, `input_*`) are desktop-only and report `success: false` on Android.
+`window_focus`, `window_bring_to_foreground` and `window_resize` are desktop-only and report `success: false` on Android.
+
+**Android input notes:** the `input_*` tools inject touch/wheel events into the app's own window (no accessibility service or extra permission), so they only reach the AISuper app, not other apps or system UI. Tools report `success: false` only when no app screen is in the foreground; a tap outside the window is silently ignored (still `success: true`). Take a `screenshot_take` after interacting to confirm the result, and tap using coordinates read from that screenshot.
 
 ## 3. Workflow for building a feature
 
@@ -68,7 +73,7 @@ Window/input tools (`window_*`, `input_*`) are desktop-only and report `success:
    - `logs_tail(count=20)` is great for immediate feedback after reload.
    - `logs_since(lastTimestamp)` allows you to see only new logs since your last check.
 5. **Debug**: Use `values_get` to see the current state of UI-bound variables.
-6. **Interact**: Use `action_send` to simulate button clicks or trigger logic if the UI is not yet ready.
+6. **Interact**: Use `action_send` to simulate button clicks or trigger logic if the UI is not yet ready, or `input_tap` / `input_drag` / `input_scroll` to drive the real UI, checking with `screenshot_take`.
 7. **Android only**: when happy, `fs_status` to review, then `fs_commit` to persist, or `fs_discard` to throw the changes away.
 
 ## 4. Applet Structure Template
@@ -129,7 +134,7 @@ The Android harness wraps the applet folder in an `OverlayFs` (see [[src:interna
 
 **Typical session (Android):**
 1. Turn on the MCP server switch, open the applet folder, copy the URL (or `adb forward`).
-2. `file_write` edits, `applet_reload`, `logs_tail`.
+2. `file_write` edits, `applet_reload`, `logs_tail`, `screenshot_take`.
 3. `fs_status`, then `fs_commit` (keep) or `fs_discard` (revert).
 
 **Gotchas:**

@@ -7,7 +7,10 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.PixelCopy
 import com.damn.aisuper.applet.AndroidLocalDirectoryAppletProvider
 import com.damn.aisuper.applet.AndroidSafDirectoryAppletProvider
@@ -37,7 +40,7 @@ import java.util.concurrent.TimeUnit
 class AndroidMcpHost(
     private val context: Context,
     private val port: Int = 8081,
-    /** The foreground activity whose window `screenshot_take` captures; null disables screenshots. */
+    /** The foreground activity whose window `screenshot_take` captures and `input_*` tools target; null disables both. */
     private val activity: () -> Activity? = { null },
 ) {
     private val prefs = context.getSharedPreferences("mcp", Context.MODE_PRIVATE)
@@ -73,6 +76,9 @@ class AndroidMcpHost(
             .onFailure { Logger.e("MCP", throwable = it) { "Failed to start MCP server: ${it.message}" } }
             .getOrNull()
         server?.setScreenshotProvider { captureWindowPng() }
+        server?.setWindowTapHandler { x, y -> drag(x, y, x, y, 50) }
+        server?.setWindowScrollHandler { x, y, amount -> scroll(x, y, amount) }
+        server?.setWindowDragHandler { sx, sy, ex, ey, ms -> drag(sx, sy, ex, ey, ms) }
         return session.copy(providedApplet = applet)
     }
 
@@ -105,6 +111,49 @@ class AndroidMcpHost(
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
         bitmap.recycle()
         return Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP)
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * Injects a touch gesture into the app's own window (decor-view pixels, same space as `screenshot_take`):
+     * DOWN at start, ~16 ms MOVE steps (none when start == end, i.e. a tap), UP at end after [durationMs].
+     * Scheduled on the main looper so the caller returns immediately. Needs no permission or accessibility service.
+     */
+    private fun drag(sx: Int, sy: Int, ex: Int, ey: Int, durationMs: Long) {
+        val decor = activity()?.window?.decorView ?: throw IllegalStateException("No foreground activity")
+        val downTime = SystemClock.uptimeMillis()
+        fun send(delay: Long, action: Int, x: Float, y: Float) = main.postAtTime({
+            val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+            e.source = InputDevice.SOURCE_TOUCHSCREEN
+            decor.dispatchTouchEvent(e)
+            e.recycle()
+        }, downTime + delay)
+        send(0, MotionEvent.ACTION_DOWN, sx.toFloat(), sy.toFloat())
+        val steps = if (sx == ex && sy == ey) 0 else (durationMs / 16).toInt().coerceAtLeast(5)
+        for (i in 1..steps) {
+            val f = i.toFloat() / steps
+            send(durationMs * i / steps, MotionEvent.ACTION_MOVE, sx + (ex - sx) * f, sy + (ey - sy) * f)
+        }
+        send(durationMs.coerceAtLeast(1), MotionEvent.ACTION_UP, ex.toFloat(), ey.toFloat())
+    }
+
+    /** Mouse-wheel scroll (ACTION_SCROLL, AXIS_VSCROLL = -amount) at (x, y) or the window centre; positive scrolls down. */
+    private fun scroll(x: Int?, y: Int?, amount: Int) {
+        val decor = activity()?.window?.decorView ?: throw IllegalStateException("No foreground activity")
+        main.post {
+            val props = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+            val coords = MotionEvent.PointerCoords().apply {
+                this.x = (x ?: (decor.width / 2)).toFloat()
+                this.y = (y ?: (decor.height / 2)).toFloat()
+                setAxisValue(MotionEvent.AXIS_VSCROLL, -amount.toFloat())
+            }
+            val now = SystemClock.uptimeMillis()
+            val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(props), arrayOf(coords),
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+            decor.dispatchGenericMotionEvent(e)
+            e.recycle()
+        }
     }
 
     fun stop() {
