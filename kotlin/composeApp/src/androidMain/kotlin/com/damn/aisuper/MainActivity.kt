@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
 
     private var activeSession by mutableStateOf<ActiveAppletSession?>(null)
-    private val mcpHost by lazy { AndroidMcpHost(applicationContext) }
+    private val mcpHost by lazy { AndroidMcpHost(applicationContext, activity = { this }) }
     private var showPicker by mutableStateOf(true)
     private var sessionCounter by mutableLongStateOf(0L)
     private var hostState by mutableStateOf(
