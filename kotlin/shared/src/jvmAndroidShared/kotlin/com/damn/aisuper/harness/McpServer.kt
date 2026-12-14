@@ -13,7 +13,7 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
+import io.ktor.server.cio.CIO
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.request.receive
@@ -25,11 +25,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
-import java.io.ByteArrayOutputStream
-import java.io.File
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
-import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.milliseconds
 
 @Serializable
@@ -68,9 +65,9 @@ class McpServer(
     private val applet: Applet,
     private val port: Int = 8081,
     private val logBuffer: LogBufferSink,
-    private val appletRoot: File? = null
+    /** Applet files exposed to `file_*` tools; an [OverlayFs] enables `fs_status`/`fs_commit`/`fs_discard`. */
+    val fs: AppletFs
 ) {
-    private var windowBoundsProvider: (() -> java.awt.Rectangle?)? = null
     private var windowFocusHandler: (() -> Unit)? = null
     private var windowResizeHandler: ((Int, Int) -> Unit)? = null
     private var windowTapHandler: ((Int, Int) -> Unit)? = null
@@ -80,10 +77,6 @@ class McpServer(
 
     fun setScreenshotProvider(provider: () -> String) {
         this.screenshotProvider = provider
-    }
-
-    fun setWindowBoundsProvider(provider: () -> java.awt.Rectangle?) {
-        windowBoundsProvider = provider
     }
 
     fun setWindowFocusHandler(handler: () -> Unit) {
@@ -185,8 +178,16 @@ class McpServer(
     private val rpcRegistry = SurfaceRegistry().apply { register(harnessSurface) }
     private val rpcRouter = RpcRouter(rpcRegistry)
 
+    private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
+
+    fun stop() {
+        engine?.stop(100, 500)
+        engine = null
+        scope.cancel()
+    }
+
     fun start() {
-        val server = embeddedServer(Netty, port = port, host = "0.0.0.0") {
+        val server = embeddedServer(CIO, port = port, host = "0.0.0.0") {
             install(ContentNegotiation) {
                 json(Json {
                     encodeDefaults = false
@@ -296,6 +297,7 @@ class McpServer(
         }
         
         server.start(wait = false)
+        engine = server
         
         scope.launch {
             try {
@@ -415,7 +417,7 @@ class McpServer(
                 } else {
                     add(buildJsonObject {
                         put("type", "text")
-                        put("text", result.toString())
+                        put("text", (result as? JsonPrimitive)?.takeIf { it.isString }?.content ?: result.toString())
                     })
                 }
             })
@@ -423,14 +425,8 @@ class McpServer(
     }
 
     suspend fun takeScreenshot(): String {
-        val bounds = windowBoundsProvider?.invoke() ?: java.awt.Rectangle(0, 0, 1024, 768)
-        val robot = java.awt.Robot()
-        val screenShot = robot.createScreenCapture(bounds)
-        val baos = ByteArrayOutputStream()
-        withContext(Dispatchers.IO) {
-            ImageIO.write(screenShot, "png", baos)
-        }
-        return Base64.getEncoder().encodeToString(baos.toByteArray())
+        val provider = screenshotProvider ?: throw UnsupportedOperationException("Screenshots are not supported on this platform")
+        return withContext(Dispatchers.IO) { provider() }
     }
 
     private fun handleListResources(): JsonElement {
@@ -464,21 +460,6 @@ class McpServer(
         }
 
         throw IllegalArgumentException("Unknown resource: $uri")
-    }
-
-    private fun getAppletRoot(): java.nio.file.Path? {
-        return appletRoot?.toPath() ?: java.nio.file.Paths.get("").toAbsolutePath()
-    }
-
-    fun resolveSafePath(pathString: String): File {
-        val root = getAppletRoot()?.toAbsolutePath()?.normalize()
-            ?: throw IllegalStateException("Applet root not found")
-
-        val resolved = root.resolve(pathString).toAbsolutePath().normalize()
-        if (!resolved.startsWith(root)) {
-            throw IllegalArgumentException("Access denied: path is outside of applet directory")
-        }
-        return resolved.toFile()
     }
 
     fun handleLogsGet(limit: Int, offset: Int, tagFilter: String?): JsonElement {

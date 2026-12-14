@@ -22,6 +22,7 @@ import com.damn.aisuper.applet.AppletEntry
 import com.damn.aisuper.applet.AppletProvider
 import com.damn.aisuper.applet.ResolvedApplet
 import com.damn.aisuper.applet.decodeAndroidAppletRef
+import com.damn.aisuper.harness.AndroidMcpHost
 import com.damn.aisuper.host.ActiveAppletSession
 import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
 
     private var activeSession by mutableStateOf<ActiveAppletSession?>(null)
+    private val mcpHost by lazy { AndroidMcpHost(applicationContext) }
     private var showPicker by mutableStateOf(true)
     private var sessionCounter by mutableLongStateOf(0L)
     private var hostState by mutableStateOf(
@@ -144,6 +146,11 @@ class MainActivity : ComponentActivity() {
             activeSession = current.copy(sessionKey = sessionCounter)
         }
 
+        override fun setMcpEnabled(enabled: Boolean) {
+            mcpHost.setEnabled(enabled)
+            refreshMcpState()
+        }
+
         override fun clearStatusMessage() {
             hostState = hostState.copy(statusMessage = null, scanError = null)
         }
@@ -166,7 +173,8 @@ class MainActivity : ComponentActivity() {
 
         hostState = hostState.copy(
             defaultDirectoryLabel = AndroidAppletScanner.getDefaultDirectoryDisplay(this),
-            canPinHomeScreenShortcut = AndroidShortcutHelper.canPinShortcuts(this)
+            canPinHomeScreenShortcut = AndroidShortcutHelper.canPinShortcuts(this),
+            mcp = mcpHost.state
         )
 
         val savedRef = savedInstanceState?.getString(STATE_ACTIVE_REF)
@@ -182,13 +190,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }.onSuccess { resolved ->
                     sessionCounter += 1L
-                    activeSession = ActiveAppletSession(
-                        entry = resolved.entry,
-                        provider = resolved.provider,
-                        initialFeatureId = savedFeature,
-                        sessionKey = sessionCounter
+                    activeSession = mcpHost.attach(
+                        ActiveAppletSession(
+                            entry = resolved.entry,
+                            provider = resolved.provider,
+                            initialFeatureId = savedFeature,
+                            sessionKey = sessionCounter
+                        )
                     )
                     showPicker = savedShowPicker
+                    refreshMcpState()
                 }
             }
         }
@@ -208,12 +219,15 @@ class MainActivity : ComponentActivity() {
                 showPicker = showPicker,
                 onOpenPicker = {
                     refreshDirectoryScan()
+                    refreshMcpState()
                     showPicker = true
                 },
                 onClosePicker = {
                     if (activeSession != null) showPicker = false
                 },
                 onCloseApplet = {
+                    mcpHost.stop()
+                    refreshMcpState()
                     activeSession = null
                     showPicker = true
                 }
@@ -307,14 +321,16 @@ class MainActivity : ComponentActivity() {
 
     private fun launchResolvedApplet(resolved: ResolvedApplet, initialFeatureId: String? = null) {
         sessionCounter += 1L
-        activeSession = ActiveAppletSession(
-            entry = resolved.entry,
-            provider = resolved.provider,
-            initialFeatureId = initialFeatureId,
-            sessionKey = sessionCounter
+        activeSession = mcpHost.attach(
+            ActiveAppletSession(
+                entry = resolved.entry,
+                provider = resolved.provider,
+                initialFeatureId = initialFeatureId,
+                sessionKey = sessionCounter
+            )
         )
         showPicker = false
-        hostState = hostState.copy(scanError = null, statusMessage = null)
+        hostState = hostState.copy(scanError = null, statusMessage = null, mcp = mcpHost.state)
 
         lifecycleScope.launch(Dispatchers.IO) {
             AndroidShortcutHelper.pushDynamicLauncherShortcut(
@@ -325,7 +341,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshMcpState() {
+        hostState = hostState.copy(mcp = mcpHost.state)
+    }
+
     override fun onDestroy() {
+        mcpHost.stop()
         if (AndroidAppContextHolder.currentActivity === this) {
             AndroidAppContextHolder.currentActivity = null
         }

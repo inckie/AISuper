@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -144,6 +147,11 @@ fun AppletPickerScreen(
                         }
                     }
                 }
+            }
+
+            hostState.mcp?.let { mcp ->
+                Spacer(modifier = Modifier.height(8.dp))
+                McpCard(mcp, onToggle = { hostActions.setMcpEnabled(it) })
             }
 
             val bannerText = hostState.scanError ?: hostState.statusMessage
@@ -280,6 +288,45 @@ fun AppletPickerScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Suppress("DEPRECATION") // LocalClipboard needs a platform ClipEntry; the old manager is enough for plain text
+@Composable
+private fun McpCard(mcp: McpUiState, onToggle: (Boolean) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("MCP server", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Switch(checked = mcp.enabled, onCheckedChange = onToggle)
+            }
+            if (mcp.enabled) {
+                val url = mcp.url
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when {
+                            !mcp.running -> "Starts when you open a folder applet"
+                            url == null -> "No network address"
+                            else -> url
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (mcp.running && url != null) {
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text("Copy") }
+                    }
+                }
+                Text(
+                    text = "While on, anyone on this network can read and edit applet files.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
