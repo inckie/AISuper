@@ -19,3 +19,5 @@ If you are running in an isolated environment and have been asked to work on an 
 Do NOT attempt to use native file system tools (like `list_dir`, `view_file`, or `write_to_file`) on the local workspace if you don't have access to the applet folder directly. 
 
 Instead, the AISuper MCP server exposes its own file tools (`file_list`, `file_read`, `file_write`, `file_delete`) that are safely scoped to the applet root folder. You can read about this and other tools in the `ai-harness-skill` article in the KB!
+
+On Android (debuggable builds) the same tools are served on port 8081 with an in-memory overlay: `file_write` edits stay in memory until `fs_commit` (`fs_status` / `fs_discard` available). Details are in the `ai-harness-skill` article, section "Android: in-memory overlay and commit flow".

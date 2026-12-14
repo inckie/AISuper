@@ -51,7 +51,7 @@ object AndroidAppletScanner {
         try {
             context.contentResolver.takePersistableUriPermission(
                 treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION // write: MCP fs_commit
             )
         } catch (_: SecurityException) {
         }
@@ -237,7 +237,7 @@ object AndroidAppletScanner {
         try {
             context.contentResolver.takePersistableUriPermission(
                 treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION // write: MCP fs_commit
             )
         } catch (_: SecurityException) {
         }

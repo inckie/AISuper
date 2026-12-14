@@ -28,7 +28,7 @@ class AndroidZipAppletProvider(
 }
 
 class AndroidLocalDirectoryAppletProvider(
-    private val rootDir: File
+    val rootDir: File
 ) : AppletProvider {
 
     override fun createLoader(): AppletResourceLoader =

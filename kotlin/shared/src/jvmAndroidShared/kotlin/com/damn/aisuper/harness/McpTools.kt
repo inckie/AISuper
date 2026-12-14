@@ -141,55 +141,50 @@ class HarnessSurface(
     @RpcMethod(name = "file_list", description = "Lists files in the applet directory", readOnly = true)
     fun fileList(
         @RpcParam(name = "path", description = "Directory path", required = false) path: String? = null
-    ): JsonElement {
-        val pathString = path ?: ""
-        val dir = server.resolveSafePath(pathString)
-        if (!dir.exists()) throw IllegalArgumentException("Directory not found: $pathString")
-        return buildJsonObject {
-            put("files", buildJsonArray {
-                dir.listFiles()?.forEach { file ->
-                    add(buildJsonObject {
-                        put("name", file.name)
-                        put("isDirectory", file.isDirectory)
-                        put("size", file.length())
-                    })
-                }
-            })
-        }
+    ): JsonElement = buildJsonObject {
+        put("files", buildJsonArray {
+            server.fs.list(path ?: "").forEach { entry ->
+                add(buildJsonObject {
+                    put("name", entry.name)
+                    put("isDirectory", entry.isDirectory)
+                    put("size", entry.size)
+                })
+            }
+        })
     }
 
     @RpcMethod(name = "file_read", description = "Reads a file from the applet directory", readOnly = true)
     fun fileRead(
         @RpcParam(name = "path", description = "File path") path: String
-    ): String {
-        val file = server.resolveSafePath(path)
-        if (!file.exists()) throw IllegalArgumentException("File not found")
-        return file.readText()
-    }
+    ): String = server.fs.read(path)?.decodeToString() ?: throw IllegalArgumentException("File not found")
 
     @RpcMethod(name = "file_write", description = "Writes/Overwrites a file in the applet directory")
     fun fileWrite(
         @RpcParam(name = "path", description = "File path") path: String,
         @RpcParam(name = "content", description = "File content") content: String
     ): String {
-        val file = server.resolveSafePath(path)
-        file.parentFile?.mkdirs()
-        file.writeText(content)
+        server.fs.write(path, content.encodeToByteArray())
         return "File written"
     }
 
     @RpcMethod(name = "file_delete", description = "Deletes a file in the applet directory")
     fun fileDelete(
         @RpcParam(name = "path", description = "File path") path: String
-    ): String {
-        val file = server.resolveSafePath(path)
-        return if (file.exists()) {
-            file.delete()
-            "File deleted"
-        } else {
-            "File not found"
-        }
+    ): String = if (server.fs.delete(path)) "File deleted" else "File not found"
+
+    @RpcMethod(name = "fs_status", description = "Lists uncommitted in-memory file changes (added/modified/deleted), like git status", readOnly = true)
+    fun fsStatus(): JsonElement = buildJsonObject {
+        overlay().status().forEach { (path, change) -> put(path, change) }
     }
+
+    @RpcMethod(name = "fs_commit", description = "Writes all in-memory file changes to the applet folder on disk")
+    fun fsCommit(): String = "Committed ${overlay().commit()} change(s)"
+
+    @RpcMethod(name = "fs_discard", description = "Drops all in-memory file changes; call applet_reload to run the on-disk version again")
+    fun fsDiscard(): String = "Discarded ${overlay().discard()} change(s)"
+
+    private fun overlay(): OverlayFs = server.fs as? OverlayFs
+        ?: throw IllegalStateException("No in-memory overlay: file writes go directly to disk")
 
     @RpcMethod(name = "layout_get", description = "Gets the current feature layout tree", readOnly = true)
     fun layoutGet(): JsonElement {

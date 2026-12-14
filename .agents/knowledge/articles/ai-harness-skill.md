@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-06-20T04:57:29.030068+00:00'
+modified: '2026-12-14T05:10:22.104706+00:00'
 tags:
 - skills
 - mcp
@@ -15,16 +15,28 @@ type: leaf
 
 # AI Harness Skill (AISuper)
 
-This skill enables a "strong" AI model to develop, test, and debug AISuper applets in real-time by controlling a running JVM instance via MCP.
+This skill enables a "strong" AI model to develop, test, and debug AISuper applets in real-time by controlling a running AISuper instance (JVM desktop or the Android app) via MCP.
 
 ## 1. Connection
-The AISuper JVM app starts an MCP server on port 8081 (default) when launched with the `--mcp-server` flag. It listens on all network interfaces (`0.0.0.0`).
+
+**Desktop (JVM):** the app starts an MCP server on port 8081 (default) when launched with the `--mcp-server` flag. It listens on all network interfaces (`0.0.0.0`). Edits via `file_write` go straight to the applet folder on disk.
+
+**Android (debug and release builds):** turn on the **MCP server** switch on the applet selection (home) screen. It is off by default and the setting is remembered. While the switch is on, the server starts whenever a *folder* applet (SAF folder or local directory) is opened, and stops when that applet is closed or the switch is turned off. Zip applets are not supported. Turning the switch on while an applet is already open takes effect the next time a folder applet is opened. The switch card shows the URL with the phone's IP (e.g. `http://192.168.1.23:8081/sse`) and a Copy button once the server is running. There is no authentication: while it is on, anyone on the same network can read and edit applet files.
+
+Connect over Wi-Fi with the shown URL, or over USB with:
+```
+adb forward tcp:8081 tcp:8081     # use another host port, e.g. 18081, if 8081 is taken on the PC
+http://127.0.0.1:8081/sse         # SSE; or POST http://127.0.0.1:8081/mcp for plain JSON-RPC
+```
+On Android, file edits live in an **in-memory overlay** until you call `fs_commit` (see section 9).
+
+The server code is shared by both platforms: [[src:internals/mcp-server]], [[src:internals/mcp-tools]], [[src:internals/applet-fs]], [[src:internals/overlay-fs]]; the Android host (toggle, screenshot, touch input) is [[src:internals/android-mcp-host]].
 
 ## 2. MCP Tools Reference
 
 | Tool | Parameters | Description |
 |---|---|---|
-| `applet_reload` | None | Reloads the applet from disk. Call this after editing files. |
+| `applet_reload` | None | Reloads the applet (from disk on desktop, from the in-memory overlay on Android). Call this after editing files. |
 | `feature_launch` | `featureId` | Navigates to a specific feature. |
 | `action_send` | `action`, `args` (array) | Triggers a JS function in the current feature. |
 | `values_get` | None | Returns all current feature state variables. |
@@ -34,24 +46,35 @@ The AISuper JVM app starts an MCP server on port 8081 (default) when launched wi
 | `logs_tail` | `count`, `tagFilter` | Returns the last `count` log entries. Useful for quick status checks. |
 | `logs_since` | `timestamp`, `limit`, `tagFilter` | Returns logs after `timestamp` (ms) up to `limit`. Ideal for continuous log streaming. |
 | `file_list` | `path` | Lists files in the applet directory. |
-| `file_read` | `path` | Reads a file from the applet directory. |
-| `file_write` | `path`, `content` | Writes/Overwrites a file in the applet directory. |
-| `file_delete` | `path` | Deletes a file in the applet directory. |
+| `file_read` | `path` | Reads a file from the applet directory (returned as plain text). |
+| `file_write` | `path`, `content` | Writes/Overwrites a file in the applet directory (in memory on Android until `fs_commit`). |
+| `file_delete` | `path` | Deletes a file in the applet directory (in memory on Android until `fs_commit`). |
+| `fs_status` | None | Android overlay only: uncommitted changes as `{path: added/modified/deleted}`, like `git status`. |
+| `fs_commit` | None | Android overlay only: writes all in-memory changes to the applet folder on disk and clears the overlay. |
+| `fs_discard` | None | Android overlay only: drops all in-memory changes; call `applet_reload` to run the on-disk version again. |
 | `layout_get` | None | Returns the current feature layout tree (as JSON). |
 | `ui_state_get` | None | Returns the current UI state (alias for `layout_get`). |
-| `screenshot_take` | None | Takes a PNG screenshot of the JVM window. Returns as base64. |
-| `adb_shell_input` | `args` | Proxy for `adb shell input` (e.g., `tap x y`). |
+| `screenshot_take` | None | Takes a PNG screenshot of the app window (desktop: JVM window via `java.awt.Robot`; Android: the activity window via PixelCopy, at device pixel size, e.g. 1080x2400). Returns base64. |
+| `input_tap` | `x`, `y` | Taps at window-relative pixel coordinates (same coordinate space as `screenshot_take`). |
+| `input_drag` | `startX`, `startY`, `endX`, `endY`, `durationMs` | Swipe/drag gesture, e.g. to scroll lists or horizontal rows. |
+| `input_scroll` | `amount`, `x`, `y` | Mouse-wheel scroll; positive scrolls down. `x`/`y` default to the window centre. |
+| `adb_shell_input` | `args` | Proxy for `adb shell input` (e.g., `tap x y`), run on the host machine (desktop server only in practice). |
+
+`window_focus`, `window_bring_to_foreground` and `window_resize` are desktop-only and report `success: false` on Android.
+
+**Android input notes:** the `input_*` tools inject touch/wheel events into the app's own window (no accessibility service or extra permission), so they only reach the AISuper app, not other apps or system UI. Tools report `success: false` only when no app screen is in the foreground; a tap outside the window is silently ignored (still `success: true`). Take a `screenshot_take` after interacting to confirm the result, and tap using coordinates read from that screenshot.
 
 ## 3. Workflow for building a feature
 
-1. **Setup**: Identify the applet directory passed to the app.
-2. **Develop**: Write/Edit `.json` (layouts) and `.js` (scripts) in the applet folder.
+1. **Setup**: Identify the applet directory passed to the app (desktop) or turn on the MCP switch and open the folder applet on the phone (Android).
+2. **Develop**: Write/Edit `.json` (layouts) and `.js` (scripts) in the applet folder via `file_write`.
 3. **Apply**: Call `applet_reload` via MCP.
 4. **Inspect**: Use `logs_tail` or `logs_since` to check for syntax or runtime errors.
    - `logs_tail(count=20)` is great for immediate feedback after reload.
    - `logs_since(lastTimestamp)` allows you to see only new logs since your last check.
 5. **Debug**: Use `values_get` to see the current state of UI-bound variables.
-6. **Interact**: Use `action_send` to simulate button clicks or trigger logic if the UI is not yet ready.
+6. **Interact**: Use `action_send` to simulate button clicks or trigger logic if the UI is not yet ready, or `input_tap` / `input_drag` / `input_scroll` to drive the real UI, checking with `screenshot_take`.
+7. **Android only**: when happy, `fs_status` to review, then `fs_commit` to persist, or `fs_discard` to throw the changes away.
 
 ## 4. Applet Structure Template
 
@@ -97,3 +120,23 @@ Use `layout_get` to see the actual widget tree. This is critical when:
 - `Row` and `Column` widgets support `dynamicChildrenId`.
 - You need to verify if styles or modifiers were applied correctly.
 - You are debugging layout nesting issues.
+
+## 9. Android: in-memory overlay and commit flow
+
+The Android harness wraps the applet folder in an `OverlayFs` (see [[src:internals/overlay-fs]]). It partially simulates a git working tree:
+
+- `file_write` / `file_delete` only change an in-memory map. Nothing touches the phone's storage, and `file_list`/`file_read` show the merged view (overlay first, then disk).
+- The applet's resource loader reads through the overlay, so `applet_reload` runs your uncommitted code.
+- `fs_status` shows what changed (`added`, `modified`, `deleted`). `fs_commit` flushes everything to the folder and clears the overlay. `fs_discard` clears it without writing.
+- The overlay is lost when the applet is closed (which also stops the server) or the app process ends. Turning the switch off stops the server but keeps the open applet and its uncommitted edits in memory until it is closed. Commit before closing the applet.
+- Committing to a SAF folder needs a persisted **write** grant. Folders picked before this feature only have read access: re-pick them. Failures surface as an error like "Unable to create ... (is write access granted for this folder?)".
+- Base storage: SAF folders use `SafTreeFs`; local directories use `DirFs`. The desktop uses `DirFs` with no overlay, so `fs_*` tools report "No in-memory overlay" there.
+
+**Typical session (Android):**
+1. Turn on the MCP server switch, open the applet folder, copy the URL (or `adb forward`).
+2. `file_write` edits, `applet_reload`, `logs_tail`, `screenshot_take`.
+3. `fs_status`, then `fs_commit` (keep) or `fs_discard` (revert).
+
+**Gotchas:**
+- The APK must be signed with the same key as the installed app (keystore from `kotlin/local.properties`: `keystore_path`, `keystore_password`, `key_alias`, `key_password`, used for both debug and release), otherwise `adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+- Release builds use R8: the MCP tools are discovered by annotation reflection, so `androidApp/proguard-rules.pro` keeps the `@RpcService`/`@RpcMethod`/`@RpcParam` annotations and annotated methods. Keep these rules when adding tools.

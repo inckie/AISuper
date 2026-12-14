@@ -20,6 +20,7 @@ import com.damn.aisuper.applet.JvmAppletScanner
 import com.damn.aisuper.applet.ResolvedApplet
 import com.damn.aisuper.engine.createAppJSEngine
 import com.damn.aisuper.harness.McpServer
+import com.damn.aisuper.harness.DirFs
 import com.damn.aisuper.host.ActiveAppletSession
 import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
@@ -173,7 +174,7 @@ fun main(args: Array<String>) = application {
             Logger.addSink(logBuffer)
             withContext(Dispatchers.IO) {
                 try {
-                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, appletRoot)
+                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, DirFs(appletRoot ?: File("").absoluteFile))
                     mcpServer = server
                     server.start()
                 } catch (e: Exception) {
@@ -249,9 +250,14 @@ fun main(args: Array<String>) = application {
                     } catch (_: Exception) {}
                 }
                 mcpServer?.setWindowFocusHandler(focusAction)
-                mcpServer?.setWindowBoundsProvider {
+                mcpServer?.setScreenshotProvider {
                     focusAction()
-                    Rectangle(awtWindow.x, awtWindow.y, awtWindow.width, awtWindow.height)
+                    val image = java.awt.Robot().createScreenCapture(
+                        Rectangle(awtWindow.x, awtWindow.y, awtWindow.width, awtWindow.height)
+                    )
+                    val png = java.io.ByteArrayOutputStream()
+                    javax.imageio.ImageIO.write(image, "png", png)
+                    java.util.Base64.getEncoder().encodeToString(png.toByteArray())
                 }
                 mcpServer?.setWindowResizeHandler { width, height ->
                     try {

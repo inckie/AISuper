@@ -8,8 +8,8 @@ import java.io.FileNotFoundException
 
 class AndroidSafDirectoryAppletProvider(
     private val context: Context,
-    private val treeUri: Uri,
-    private val rootDocumentId: String
+    val treeUri: Uri,
+    val rootDocumentId: String
 ) : AppletProvider {
 
     private var cachedIndex: Map<String, Uri>? = null

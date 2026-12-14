@@ -112,3 +112,8 @@
 -dontwarn com.damn.aisuper.modules.impl.samsunghealth.android.AndroidSamsungHealthFeatureModuleFactory
 -keep class com.damn.aisuper.modules.impl.samsunghealth.android.AndroidSamsungHealthFeatureModuleFactory { *; }
 
+
+# MCP harness: ReflectiveRpcSurface reads @RpcService/@RpcMethod/@RpcParam at runtime
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+-keep @interface com.damn.aisuper.rpc.** { *; }
+-keep @com.damn.aisuper.rpc.RpcService class * { @com.damn.aisuper.rpc.RpcMethod <methods>; }

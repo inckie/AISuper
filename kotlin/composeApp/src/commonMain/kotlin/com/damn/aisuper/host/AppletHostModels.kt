@@ -22,8 +22,12 @@ data class AppletHostState(
     val canPickExternalFile: Boolean = false,
     val canPinHomeScreenShortcut: Boolean = false,
     val supportsDragAndDrop: Boolean = false,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    /** null = MCP server not supported on this platform. */
+    val mcp: McpUiState? = null
 )
+
+data class McpUiState(val enabled: Boolean, val running: Boolean = false, val url: String? = null)
 
 interface AppletHostActions {
     fun refreshDirectory() {}
@@ -34,4 +38,5 @@ interface AppletHostActions {
     fun pinShortcutToHomeScreen(entry: AppletEntry, provider: AppletProvider) {}
     fun reloadActiveApplet() {}
     fun clearStatusMessage() {}
+    fun setMcpEnabled(enabled: Boolean) {}
 }
