@@ -13,6 +13,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
     alias: {
       '@aisuper/applet-web-runtime': fromHere('../packages/applet-web-runtime/src/index.ts'),
+      '@aisuper/rpc-core': fromHere('../packages/rpc-core-ts/src/index.ts'),
       react: fromHere('./node_modules/react'),
       'react-dom': fromHere('./node_modules/react-dom'),
     },

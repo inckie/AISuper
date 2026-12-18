@@ -257,6 +257,7 @@ export interface AppletSessionSnapshot {
   layout: LayoutRoot | null;
   values: Record<string, JsonValue>;
   styleSheet?: StyleSheet | null;
+  modal?: ConfirmationModalRequest | null;
   isLoading: boolean;
   error?: string | null;
 }
