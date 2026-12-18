@@ -6,6 +6,8 @@ import com.damn.aisuper.layout.parseLayout
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleHost
 import com.damn.aisuper.modules.buildFeatureModuleFactories
+import com.damn.aisuper.rpc.SurfaceRegistry
+import com.damn.aisuper.rpc.Surfaces
 import com.damn.aisuper.storage.StateStorage
 import com.damn.aisuper.storage.StateStorageFactory
 import com.damn.aisuper.storage.StorageContext
@@ -36,7 +38,9 @@ class Feature(
     /** Raw persistent backend shared across the applet. */
     private val persistentBackend: StateStorage,
     /** Context carrying appletId + featureId (no moduleName at feature level). */
-    private val storageContext: StorageContext
+    private val storageContext: StorageContext,
+    /** Optional RPC surface registry used to expose attached FeatureModules. */
+    private val surfaceRegistry: SurfaceRegistry? = Surfaces
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -82,7 +86,8 @@ class Feature(
 
             moduleHost = FeatureModuleHost(
                 factories = factories,
-                definitions = definition.modules
+                definitions = definition.modules,
+                surfaceRegistry = surfaceRegistry
             )
 
             // Register getValue function for the script to use (SYNC)

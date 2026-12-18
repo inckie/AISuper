@@ -6,10 +6,11 @@ import kotlinx.serialization.json.JsonElement
  * Scope for state storage access. Controls both visibility and key namespacing.
  *
  * Key format stored in backends:
- *   Applet       → "applet:{appletId}/{key}"
- *   Feature      → "feature:{appletId}/{featureId}/{key}"
- *   Module       → "module:{appletId}/{featureId}/{moduleName}/{key}"
- *   ModuleGlobal → "module.global:{appletId}/{moduleName}/{key}"
+ *   Applet       -> "applet:{appletId}/{key}"
+ *   Feature      -> "feature:{appletId}/{featureId}/{key}"
+ *   Module       -> "module:{appletId}/{featureId}/{moduleName}/{key}"
+ *   ModuleGlobal -> "module.global:{appletId}/{moduleName}/{key}"
+ *   Pod          -> "pod:{appletId}/{podId}/{key}"
  */
 enum class StorageScope(val key: String) {
     /** Applet-wide: readable/writable by all features and modules in the applet. */
@@ -20,18 +21,28 @@ enum class StorageScope(val key: String) {
 
     /**
      * Module-private, feature-isolated: storage is unique per module+feature pair.
-     * A "weather" module in "weatherLocal" and the same module type in another feature
-     * have completely separate data here.
      */
     Module("module"),
 
     /**
      * Module-private, applet-wide: storage is unique per module type regardless of which
-     * feature it runs in.  Useful for module-level preferences or caches that should
-     * survive the user switching between features.
-     * JS scope string: "module.global"
+     * feature it runs in. JS scope string: "module.global"
      */
-    ModuleGlobal("module.global")
+    ModuleGlobal("module.global"),
+
+    /**
+     * Headless Pod-private storage isolated to a specific pod/app id.
+     */
+    Pod("pod");
+
+    companion object {
+        fun fromKey(raw: String): StorageScope? {
+            val clean = raw.trim()
+            return entries.firstOrNull {
+                it.key.equals(clean, ignoreCase = true) || it.name.equals(clean, ignoreCase = true)
+            }
+        }
+    }
 }
 
 /**
@@ -41,7 +52,7 @@ enum class StorageScope(val key: String) {
 data class StorageContext(
     val appletId: String,
     val featureId: String,
-    /** Null when the context belongs to a feature script rather than a native module. */
+    /** Null when the context belongs to a feature script rather than a native module or pod. */
     val moduleName: String? = null
 )
 
@@ -78,4 +89,4 @@ interface StateStorage {
  * Construct a flat backend key from scope and logical key.
  * The [key] passed here is already namespaced by [ScopedStateStorage].
  */
-internal fun makeScopedKey(scope: StorageScope, key: String): String = "${scope.key}:$key"
+fun makeScopedKey(scope: StorageScope, key: String): String = "${scope.key}:$key"

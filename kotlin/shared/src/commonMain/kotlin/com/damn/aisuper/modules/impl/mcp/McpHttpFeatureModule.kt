@@ -3,15 +3,12 @@ package com.damn.aisuper.modules.impl.mcp
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.impl.rpc.KtorHttpRpcTransport
+import com.damn.aisuper.rpc.RemoteRpcSurface
+import com.damn.aisuper.rpc.RpcParams
+import com.damn.aisuper.rpc.RpcResult
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.damn.aisuper.util.Logger
-import io.ktor.client.HttpClient
-import io.ktor.client.request.accept
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -34,7 +31,15 @@ class McpHttpFeatureModule(
     private val customHeaders: Map<String, String> = emptyMap()
 ) : FeatureModule {
 
-    private val client = HttpClient()
+    private val transport = KtorHttpRpcTransport(
+        endpointUrl = url,
+        customHeaders = customHeaders
+    )
+
+    val remoteSurface: RemoteRpcSurface = RemoteRpcSurface(
+        name = serverName,
+        transport = transport
+    )
 
     override suspend fun attach(context: FeatureModuleContext) {
         context.registerFunction("mcpServerInfo") {
@@ -78,18 +83,16 @@ class McpHttpFeatureModule(
     }
 
     override fun detach() {
-        client.close()
+        transport.closeSync()
     }
 
     private suspend fun listTools(groupFilter: String?): List<JsonObject> {
-        val response = rpcCall(
-            method = "tools/list",
-            params = JsonObject(emptyMap()),
-            id = 101
-        )
+        val result = when (val res = transport.call(method = "tools/list", params = RpcParams.Empty)) {
+            is RpcResult.Success -> res.data as? JsonObject ?: JsonObject(emptyMap())
+            is RpcResult.Error -> throw IllegalStateException("MCP error: ${res.message}")
+        }
 
-        val tools = response.resultObject("result")
-            ?.get("tools")
+        val tools = result["tools"]
             ?.jsonArrayOrNull()
             ?: JsonArray(emptyList())
 
@@ -112,16 +115,21 @@ class McpHttpFeatureModule(
 
     private suspend fun callTool(group: String, tool: String, arguments: JsonObject): JsonElement {
         val fullName = "$group.$tool"
-        val response = rpcCall(
-            method = "tools/call",
-            params = buildJsonObject {
-                put("name", JsonPrimitive(fullName))
-                put("arguments", arguments)
-            },
-            id = 102
-        )
+        val result = when (
+            val res = transport.call(
+                method = "tools/call",
+                params = RpcParams.Named(
+                    buildJsonObject {
+                        put("name", JsonPrimitive(fullName))
+                        put("arguments", arguments)
+                    }
+                )
+            )
+        ) {
+            is RpcResult.Success -> res.data as? JsonObject ?: return res.data
+            is RpcResult.Error -> throw IllegalStateException("MCP error: ${res.message}")
+        }
 
-        val result = response.resultObject("result") ?: return JsonNull
         val content = result["content"]?.jsonArrayOrNull() ?: JsonArray(emptyList())
         if (content.isEmpty()) return result
 
@@ -131,32 +139,6 @@ class McpHttpFeatureModule(
 
         val parsed = runCatching { mcpJson.parseToJsonElement(text) }.getOrNull()
         return parsed ?: JsonPrimitive(text)
-    }
-
-    private suspend fun rpcCall(method: String, params: JsonObject, id: Int): JsonObject {
-        val body = buildJsonObject {
-            put("jsonrpc", JsonPrimitive("2.0"))
-            put("id", JsonPrimitive(id))
-            put("method", JsonPrimitive(method))
-            put("params", params)
-        }
-
-        val responseText = client.post(url) {
-            accept(ContentType.Application.Json)
-            header("Content-Type", "application/json")
-            // Add custom headers
-            customHeaders.forEach { (key, value) ->
-                header(key, value)
-            }
-            setBody(body.toString())
-        }.bodyAsText()
-
-        val envelope = mcpJson.parseToJsonElement(responseText).jsonObject
-        val error = envelope["error"]
-        if (error != null) {
-            throw IllegalStateException("MCP error: $error")
-        }
-        return envelope
     }
 
     private fun groupAllowed(group: String): Boolean {

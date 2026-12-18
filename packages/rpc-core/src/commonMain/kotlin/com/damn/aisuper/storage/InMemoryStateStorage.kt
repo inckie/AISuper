@@ -1,7 +1,7 @@
 package com.damn.aisuper.storage
 
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /**
  * In-memory implementation of StateStorage.
@@ -57,10 +57,6 @@ class InMemoryStateStorage : StateStorage {
         data.remove(makeScopedKey(scope, key))
     }
 
-    /**
-     * Clears ALL keys under this scope prefix (across all namespaces).
-     * Typically called only via [ScopedStateStorage] which first filters to the correct namespace.
-     */
     override suspend fun clearScope(scope: StorageScope) {
         val prefix = "${scope.key}:"
         data.keys.filter { it.startsWith(prefix) }.forEach { data.remove(it) }
@@ -69,10 +65,6 @@ class InMemoryStateStorage : StateStorage {
     override suspend fun contains(scope: StorageScope, key: String): Boolean =
         makeScopedKey(scope, key) in data
 
-    /**
-     * Returns all keys under this scope, with the scope prefix stripped.
-     * Keys still contain the namespace segment (e.g. "appletId/featureId/myKey").
-     */
     override suspend fun keys(scope: StorageScope): List<String> {
         val prefix = "${scope.key}:"
         return data.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }

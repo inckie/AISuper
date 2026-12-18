@@ -1,5 +1,9 @@
 package com.damn.aisuper.modules
 
+import com.damn.aisuper.modules.impl.rpc.DescribableFeatureModule
+import com.damn.aisuper.modules.impl.rpc.FeatureModuleRpcSurface
+import com.damn.aisuper.rpc.RpcSurface
+import com.damn.aisuper.rpc.SurfaceRegistry
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.damn.aisuper.storage.StateStorage
 import com.damn.aisuper.util.Logger
@@ -53,9 +57,13 @@ interface FeatureModuleContext {
 
 class FeatureModuleHost(
     private val factories: Map<String, FeatureModuleFactory>,
-    private val definitions: List<ModuleDefinition>
+    private val definitions: List<ModuleDefinition>,
+    private val surfaceRegistry: SurfaceRegistry? = null
 ) {
     private val modulesByName = mutableMapOf<String, FeatureModule>()
+    private val registeredSurfaces = mutableMapOf<String, FeatureModuleRpcSurface>()
+
+    fun attachedSurfaces(): List<RpcSurface> = registeredSurfaces.values.toList()
 
     /**
      * Attach all modules. Each module receives its own context created by [contextFactory],
@@ -77,7 +85,23 @@ class FeatureModuleHost(
                 continue
             }
             val module = factory.create(definition)
-            module.attach(contextFactory(definition))
+            val baseContext = contextFactory(definition)
+            if (surfaceRegistry != null && definition.type != "rpcSurface") {
+                val explicitDescriptors = (module as? DescribableFeatureModule)
+                    ?.methodDescriptors(definition.name)
+                    ?.associateBy { it.name }
+                    .orEmpty()
+                val surface = FeatureModuleRpcSurface(
+                    name = definition.name,
+                    description = "AISuper FeatureModule '${definition.name}' (type='${definition.type}')",
+                    explicitDescriptors = explicitDescriptors
+                )
+                module.attach(surface.createCapturingContext(baseContext))
+                registeredSurfaces[definition.name] = surface
+                surfaceRegistry.register(surface)
+            } else {
+                module.attach(baseContext)
+            }
             modulesByName[definition.name] = module
         }
     }
@@ -91,6 +115,10 @@ class FeatureModuleHost(
     }
 
     fun detachAll() {
+        registeredSurfaces.keys.forEach { surfaceName ->
+            surfaceRegistry?.unregister(surfaceName)
+        }
+        registeredSurfaces.clear()
         modulesByName.values.forEach { it.detach() }
         modulesByName.clear()
     }

@@ -3,6 +3,7 @@ package com.damn.aisuper.modules.impl.rpc
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.rpc.RemoteRpcSurface
 import com.damn.aisuper.rpc.RpcCallContext
 import com.damn.aisuper.rpc.RpcParams
 import com.damn.aisuper.rpc.RpcResult
@@ -11,6 +12,7 @@ import com.damn.aisuper.rpc.RpcScope
 import com.damn.aisuper.rpc.SurfaceRegistry
 import com.damn.aisuper.rpc.Surfaces
 import com.damn.aisuper.runtime.ModuleDefinition
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -18,6 +20,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
@@ -35,23 +39,59 @@ class RpcSurfaceFeatureModuleFactory(
     override val exposedFunctions: Set<String> = setOf("rpc_discover", "rpc_call")
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
+        val remoteUrl = definition.config["url"]?.trim()?.takeIf { it.isNotEmpty() }
+        val remoteSurfaceName = definition.config["remoteSurfaceName"]?.trim()?.takeIf { it.isNotEmpty() }
+        val customHeaders = parseHeaders(definition.config["headers"])
         return RpcSurfaceFeatureModule(
             moduleName = definition.name,
             registry = registry,
-            scope = scope
+            scope = scope,
+            remoteUrl = remoteUrl,
+            remoteSurfaceName = remoteSurfaceName,
+            customHeaders = customHeaders
         )
+    }
+
+    private fun parseHeaders(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            Json.parseToJsonElement(raw).jsonObject.mapValues { (_, v) ->
+                v.jsonPrimitive.contentOrNull ?: ""
+            }
+        }.getOrElse { emptyMap() }
     }
 }
 
 private class RpcSurfaceFeatureModule(
     private val moduleName: String,
     private val registry: SurfaceRegistry,
-    private val scope: RpcScope
+    private val scope: RpcScope,
+    private val remoteUrl: String? = null,
+    private val remoteSurfaceName: String? = null,
+    private val customHeaders: Map<String, String> = emptyMap()
 ) : FeatureModule {
 
     private val router = RpcRouter(registry)
+    private var mountedTransport: KtorHttpRpcTransport? = null
+    private var mountedRemoteSurfaceName: String? = null
 
     override suspend fun attach(context: FeatureModuleContext) {
+        if (!remoteUrl.isNullOrBlank()) {
+            val transport = KtorHttpRpcTransport(
+                endpointUrl = remoteUrl,
+                customHeaders = customHeaders
+            )
+            val remote = RemoteRpcSurface(
+                name = moduleName,
+                transport = transport,
+                remoteSurfaceName = remoteSurfaceName
+            )
+            runCatching { remote.refreshDiscovery() }
+            registry.register(remote)
+            mountedTransport = transport
+            mountedRemoteSurfaceName = moduleName
+        }
+
         val callCtx = RpcCallContext(
             caller = "aisuper:$moduleName",
             transport = "aisuper-feature-module"
@@ -106,7 +146,12 @@ private class RpcSurfaceFeatureModule(
     }
 
     override fun detach() {
-        // Nothing to release; registry lifecycle is owned by host
+        mountedRemoteSurfaceName?.let { name ->
+            registry.unregister(name)
+        }
+        mountedRemoteSurfaceName = null
+        mountedTransport?.closeSync()
+        mountedTransport = null
     }
 
     private fun toRpcParams(arg: JsonElement?): RpcParams = when (arg) {

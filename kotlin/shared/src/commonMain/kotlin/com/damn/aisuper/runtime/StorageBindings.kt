@@ -17,7 +17,7 @@ private data class ScopeKeyArgs(
 
 /**
  * Register JS storage bridge functions on the engine.
- * Supported JS scopes: "applet", "feature", "module", "module.global".
+ * Supported JS scopes: "applet", "feature", "module", "module.global", "pod".
  */
 suspend fun AppJSEngine.registerStorageBindings(
     featureTransient: StateStorage,
@@ -87,7 +87,7 @@ suspend fun AppJSEngine.registerStorageBindings(
 private fun List<JsonElement>.parseScopeAndKey(functionName: String): ScopeKeyArgs {
     val scopeValue = stringArg(0) ?: throw IllegalArgumentException("Missing or invalid 'scope' argument for $functionName")
     val key = stringArg(1) ?: throw IllegalArgumentException("Missing or invalid 'key' argument for $functionName")
-    val scope = parseJsScope(scopeValue) ?: throw IllegalArgumentException("Invalid 'scope' value: '$scopeValue' for $functionName. Valid scopes are: applet, feature, module, module.global")
+    val scope = parseJsScope(scopeValue) ?: throw IllegalArgumentException("Invalid 'scope' value: '$scopeValue' for $functionName. Valid scopes are: applet, feature, module, module.global, pod")
     return ScopeKeyArgs(scope = scope, key = key)
 }
 
@@ -100,13 +100,8 @@ private fun List<JsonElement>.stringArg(index: Int): String? {
     }
 }
 
-private fun parseJsScope(scope: String): StorageScope? = when (scope.lowercase()) {
-    "applet" -> StorageScope.Applet
-    "feature" -> StorageScope.Feature
-    "module" -> StorageScope.Module
-    "module.global" -> StorageScope.ModuleGlobal
-    else -> {
+private fun parseJsScope(scope: String): StorageScope? = StorageScope.fromKey(scope).also {
+    if (it == null) {
         Logger.w("Storage") { "Unknown or unsupported JS scope: '$scope'" }
-        null
     }
 }
