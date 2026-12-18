@@ -17,23 +17,34 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.damn.aisuper.R
+import com.damn.aisuper.ambient.TileHealth
+import com.damn.aisuper.ambient.TileReport
 import com.damn.aisuper.layout.ImageWidget
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.StyleSheet
@@ -126,19 +137,27 @@ class AISuperWidget : GlanceAppWidget() {
             val layoutRootFlow = currentFeature?.layoutRoot ?: MutableStateFlow<LayoutRoot?>(null)
             val layoutRoot by layoutRootFlow.collectAsState()
 
+            val widgetLayoutRootFlow = currentFeature?.widgetLayoutRoot ?: MutableStateFlow<LayoutRoot?>(null)
+            val widgetLayoutRoot by widgetLayoutRootFlow.collectAsState()
+
+            val tileReportFlow = currentFeature?.tileReport ?: MutableStateFlow<TileReport?>(null)
+            val tileReport by tileReportFlow.collectAsState()
+
             val valuesFlow = currentFeature?.values ?: MutableStateFlow(emptyMap())
             val valuesMap by valuesFlow.collectAsState()
 
-            LaunchedEffect(layoutRoot, valuesMap) {
-                if (layoutRoot != null) {
+            val activeLayout = widgetLayoutRoot ?: layoutRoot
+
+            LaunchedEffect(activeLayout, valuesMap) {
+                if (activeLayout != null) {
                     withContext(Dispatchers.IO) {
-                        cacheImages(layoutRoot, valuesMap.toMutableMap(), context)
+                        cacheImages(activeLayout, valuesMap.toMutableMap(), context)
                     }
                 }
             }
 
             val screenBg = parseColorOrNull(
-                styleSheet?.classes?.get("screen")?.backgroundColor
+                tileReport?.accentColor ?: styleSheet?.classes?.get("screen")?.backgroundColor
             ) ?: Color(0xFF121212.toInt())
 
             Column(
@@ -147,24 +166,141 @@ class AISuperWidget : GlanceAppWidget() {
                     .background(ColorProvider(screenBg))
                     .padding(4.dp)
             ) {
-                if (layoutRoot != null) {
-                    RenderWidget(
-                        widget = layoutRoot!!.layout,
-                        values = valuesMap,
-                        styleSheet = styleSheet,
-                        modifier = GlanceModifier.fillMaxSize()
-                    )
-                } else {
-                    Column(
-                        modifier = GlanceModifier.fillMaxSize(),
-                        verticalAlignment = Alignment.Vertical.CenterVertically,
-                        horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                    ) {
-                        Text(
-                            "Loading...",
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp)
+                when {
+                    widgetLayoutRoot != null -> {
+                        RenderWidget(
+                            widget = widgetLayoutRoot!!.layout,
+                            values = valuesMap,
+                            styleSheet = styleSheet,
+                            modifier = GlanceModifier.fillMaxSize()
                         )
                     }
+                    tileReport != null -> {
+                        RenderTileReport(
+                            report = tileReport!!,
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
+                    }
+                    layoutRoot != null -> {
+                        RenderWidget(
+                            widget = layoutRoot!!.layout,
+                            values = valuesMap,
+                            styleSheet = styleSheet,
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
+                    }
+                    else -> {
+                        Column(
+                            modifier = GlanceModifier.fillMaxSize(),
+                            verticalAlignment = Alignment.Vertical.CenterVertically,
+                            horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+                        ) {
+                            Text(
+                                "Loading...",
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Ambient TileReport renderer for Android Glance interactive widgets. */
+@SuppressLint("RestrictedApi")
+@androidx.compose.runtime.Composable
+private fun RenderTileReport(
+    report: TileReport,
+    modifier: GlanceModifier = GlanceModifier
+) {
+    val healthColor = when (report.health) {
+        TileHealth.HEALTHY -> Color(0xFF10B981)
+        TileHealth.WARNING -> Color(0xFFF59E0B)
+        TileHealth.ERROR -> Color(0xFFEF4444)
+        TileHealth.SYNCING -> Color(0xFF06B6D4)
+        TileHealth.IDLE -> Color(0xFF94A3B8)
+    }
+    val actions = (report.front.actions + report.back?.actions.orEmpty()).take(2)
+
+    Column(
+        modifier = modifier.padding(8.dp)
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Vertical.CenterVertically
+        ) {
+            Text(
+                text = report.title,
+                style = TextStyle(
+                    color = ColorProvider(Color.White),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                modifier = GlanceModifier.defaultWeight()
+            )
+            Text(
+                text = report.front.badge ?: report.health.name,
+                style = TextStyle(
+                    color = ColorProvider(healthColor),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+        }
+        Spacer(modifier = GlanceModifier.height(4.dp))
+        Text(
+            text = report.front.headline,
+            style = TextStyle(
+                color = ColorProvider(Color.White),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        val subText = report.front.subheadline.ifBlank { report.front.body }
+        if (subText.isNotBlank()) {
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            Text(
+                text = subText,
+                style = TextStyle(color = ColorProvider(Color(0xFFE2E8F0)), fontSize = 12.sp)
+            )
+        }
+        if (report.front.metrics.isNotEmpty()) {
+            Spacer(modifier = GlanceModifier.height(6.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                report.front.metrics.take(3).forEachIndexed { idx, metric ->
+                    if (idx > 0) Spacer(modifier = GlanceModifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = metric.label,
+                            style = TextStyle(color = ColorProvider(Color(0xFFCBD5E1)), fontSize = 10.sp)
+                        )
+                        Text(
+                            text = listOfNotNull(metric.value, metric.unit).joinToString(" "),
+                            style = TextStyle(
+                                color = ColorProvider(Color.White),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        if (actions.isNotEmpty()) {
+            Spacer(modifier = GlanceModifier.height(8.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                actions.forEachIndexed { idx, act ->
+                    if (idx > 0) Spacer(modifier = GlanceModifier.width(6.dp))
+                    FilledButton(
+                        text = act.label,
+                        onClick = actionRunCallback<WidgetActionCallback>(
+                            actionParametersOf(
+                                KEY_ACTION to act.action,
+                                KEY_ARGS to JsonArray(act.args).toString()
+                            )
+                        )
+                    )
                 }
             }
         }

@@ -8,6 +8,7 @@ import com.damn.aisuper.applet.AndroidAppletScanner
 import com.damn.aisuper.applet.decodeAndroidAppletRef
 import com.damn.aisuper.engine.createAppJSEngine
 import com.damn.aisuper.runtime.Applet
+import com.damn.aisuper.runtime.FeaturePresentationMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,7 +53,8 @@ object WidgetAppletManager {
                 Log.d(TAG, "Creating new Applet for widget $appWidgetId (${resolved.entry.name} / $featureId)")
                 val newApplet = Applet(
                     engineFactory = { createAppJSEngine("widget-$appWidgetId") },
-                    resourceLoader = resolved.provider.createLoader()
+                    resourceLoader = resolved.provider.createLoader(),
+                    presentationMode = FeaturePresentationMode.WIDGET
                 )
                 WidgetRuntime(appletRefJson, resolved.entry.entryPath, newApplet).also {
                     activeApplets[appWidgetId] = it

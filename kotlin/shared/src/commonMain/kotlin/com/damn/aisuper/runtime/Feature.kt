@@ -1,5 +1,8 @@
 package com.damn.aisuper.runtime
 
+import com.damn.aisuper.ambient.TileReport
+import com.damn.aisuper.ambient.TileReportRegistry
+import com.damn.aisuper.ambient.TileReports
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.parseLayout
@@ -21,12 +24,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 class Feature(
     val id: String,
@@ -40,7 +48,11 @@ class Feature(
     /** Context carrying appletId + featureId (no moduleName at feature level). */
     private val storageContext: StorageContext,
     /** Optional RPC surface registry used to expose attached FeatureModules. */
-    private val surfaceRegistry: SurfaceRegistry? = Surfaces
+    private val surfaceRegistry: SurfaceRegistry? = Surfaces,
+    /** Presentation mode: APP (default) or WIDGET (interactive home-screen / live tile). */
+    private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP,
+    /** Ambient tile registry receiving TileReport updates emitted by this feature. */
+    private val tileRegistry: TileReportRegistry? = TileReports
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -67,6 +79,12 @@ class Feature(
 
     private val _layoutRoot = MutableStateFlow<LayoutRoot?>(null)
     val layoutRoot = _layoutRoot.asStateFlow()
+
+    private val _widgetLayoutRoot = MutableStateFlow<LayoutRoot?>(null)
+    val widgetLayoutRoot = _widgetLayoutRoot.asStateFlow()
+
+    private val _tileReport = MutableStateFlow<TileReport?>(null)
+    val tileReport = _tileReport.asStateFlow()
 
     private val _values = MutableStateFlow<Map<String, JsonElement>>(emptyMap())
     val values = _values.asStateFlow()
@@ -126,6 +144,23 @@ class Feature(
                 JsonNull
             }
 
+            // Register presentation mode query & specialized widget layout / ambient tile bindings
+            engine.registerFunction("getPresentationMode") {
+                JsonPrimitive(presentationMode.name.lowercase())
+            }
+
+            engine.registerSuspendFunction("setWidgetLayout") { args ->
+                val raw = args.firstOrNull() ?: return@registerSuspendFunction JsonNull
+                applyWidgetLayoutInput(raw)
+                JsonNull
+            }
+
+            engine.registerSuspendFunction("setTileReport") { args ->
+                val raw = args.firstOrNull() ?: return@registerSuspendFunction JsonNull
+                applyTileReportInput(raw)
+                JsonNull
+            }
+
             // Register setLayout function for the script to use
             engine.registerSuspendFunction("setLayout") { args ->
                 val layoutKeyOrPath = args.firstOrNull()?.jsonPrimitiveContentOrNull() ?: return@registerSuspendFunction JsonNull
@@ -145,12 +180,24 @@ class Feature(
                 JsonNull
             }
 
-            // Layout initial load
-            val initialLayoutPath = definition.layout ?: definition.layouts?.values?.firstOrNull() ?: ""
-            if (initialLayoutPath.isNotEmpty()) {
-                val bytes = resourceLoader.readBytes(initialLayoutPath)
-                val jsonString = bytes.decodeToString()
-                _layoutRoot.value = parseLayout(jsonString)
+            // Layout initial load (widget presentation prioritizes specialized widgetLayout)
+            val specializedPath = if (presentationMode == FeaturePresentationMode.WIDGET) {
+                definition.widgetLayout ?: definition.layouts?.get("widget")
+            } else {
+                null
+            }
+            if (!specializedPath.isNullOrBlank()) {
+                val bytes = resourceLoader.readBytes(specializedPath)
+                val parsedWidgetLayout = parseLayout(bytes.decodeToString())
+                _widgetLayoutRoot.value = parsedWidgetLayout
+                _layoutRoot.value = parsedWidgetLayout
+            } else {
+                val initialLayoutPath = definition.layout ?: definition.layouts?.values?.firstOrNull() ?: ""
+                if (initialLayoutPath.isNotEmpty()) {
+                    val bytes = resourceLoader.readBytes(initialLayoutPath)
+                    val jsonString = bytes.decodeToString()
+                    _layoutRoot.value = parseLayout(jsonString)
+                }
             }
 
             // Script
@@ -210,6 +257,10 @@ class Feature(
             } catch (e: Exception) {
                 Logger.e("Runtime", "Initialize", throwable = e) { "feature=$id message=${e.message}" }
             }
+
+            if (presentationMode == FeaturePresentationMode.WIDGET) {
+                refreshWidgetPresentation()
+            }
         } catch (e: Exception) {
             Logger.e("Runtime", "Feature", throwable = e) { "Failed to load feature $id" }
         }
@@ -246,10 +297,94 @@ class Feature(
     suspend fun handleAction(action: String, args: List<JsonElement> = emptyList()) {
         if (action.isEmpty()) return
         engine.callFunction(action, args)
+        if (presentationMode == FeaturePresentationMode.WIDGET) {
+            refreshWidgetPresentation()
+        }
+    }
+
+    suspend fun refreshWidgetPresentation() {
+        if (!this::engine.isInitialized) return
+        val hasWidgetFn = (engine.evaluate("typeof globalThis.getWidgetLayout === 'function'") as? JsonPrimitive)
+            ?.booleanOrNull == true
+        if (hasWidgetFn) {
+            runCatching { engine.callFunction("getWidgetLayout", emptyList()) }
+                .getOrNull()
+                ?.takeIf { it !is JsonNull }
+                ?.let { applyWidgetLayoutInput(it) }
+        }
+        val hasTileFn = (engine.evaluate("typeof globalThis.getTileReport === 'function'") as? JsonPrimitive)
+            ?.booleanOrNull == true
+        if (hasTileFn) {
+            runCatching { engine.callFunction("getTileReport", emptyList()) }
+                .getOrNull()
+                ?.takeIf { it !is JsonNull }
+                ?.let { applyTileReportInput(it) }
+        }
+    }
+
+    private suspend fun applyWidgetLayoutInput(raw: JsonElement) {
+        runCatching {
+            val parsed = when (raw) {
+                is JsonObject -> {
+                    val wrapped = if ("layout" in raw) raw else buildJsonObject { put("layout", raw) }
+                    parseLayout(wrapped.toString())
+                }
+                else -> {
+                    val keyOrPath = raw.jsonPrimitiveContentOrNull()?.trim().orEmpty()
+                    if (keyOrPath.isEmpty()) return
+                    val actualPath = definition.layouts?.get(keyOrPath) ?: keyOrPath
+                    val bytes = resourceLoader.readBytes(actualPath)
+                    parseLayout(bytes.decodeToString())
+                }
+            }
+            _widgetLayoutRoot.value = parsed
+            if (presentationMode == FeaturePresentationMode.WIDGET) {
+                _layoutRoot.value = parsed
+            }
+        }.onFailure { e ->
+            Logger.e("Runtime", "WidgetLayout") { "failed to apply widget layout: ${e.message}" }
+        }
+    }
+
+    private fun applyTileReportInput(raw: JsonElement) {
+        runCatching {
+            val obj = when (raw) {
+                is JsonObject -> raw
+                else -> {
+                    val str = raw.jsonPrimitiveContentOrNull() ?: return
+                    tileJson.parseToJsonElement(str) as? JsonObject ?: return
+                }
+            }
+            val normalizedObj = if ("surfaceId" in obj) {
+                obj
+            } else {
+                buildJsonObject {
+                    put("surfaceId", storageContext.appletId)
+                    obj.forEach { (k, v) -> put(k, v) }
+                }
+            }
+            val report = tileJson.decodeFromString(TileReport.serializer(), normalizedObj.toString())
+            val published = tileRegistry?.publish(report) ?: report
+            _tileReport.value = published
+            published.widgetLayout?.let { layoutObj ->
+                val wrapped = if ("layout" in layoutObj) layoutObj else buildJsonObject { put("layout", layoutObj) }
+                val parsed = parseLayout(wrapped.toString())
+                _widgetLayoutRoot.value = parsed
+                if (presentationMode == FeaturePresentationMode.WIDGET) {
+                    _layoutRoot.value = parsed
+                }
+            }
+        }.onFailure { e ->
+            Logger.e("Runtime", "TileReport") { "failed to parse TileReport: ${e.message}" }
+        }
     }
 
     fun handleModuleCommand(moduleType: String, target: String, command: String, args: List<JsonElement> = emptyList()) {
         moduleHost?.handleCommand(moduleType, target, command, args)
+    }
+
+    private companion object {
+        val tileJson = Json { ignoreUnknownKeys = true }
     }
 }
 

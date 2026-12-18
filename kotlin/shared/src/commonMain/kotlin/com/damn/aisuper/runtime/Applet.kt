@@ -35,7 +35,8 @@ import com.damn.aisuper.modal.ModalHostState
  */
 class Applet(
     private val engineFactory: () -> AppJSEngine,
-    private val resourceLoader: AppletResourceLoader
+    private val resourceLoader: AppletResourceLoader,
+    private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP
 ) {
     private val _currentFeature = MutableStateFlow<Feature?>(null)
     val currentFeature = _currentFeature.asStateFlow()
@@ -233,7 +234,8 @@ class Applet(
                 resourceLoader = resourceLoader,
                 transientBackend = appletTransientStorage,
                 persistentBackend = appletPersistentStorage,
-                storageContext = storageContext
+                storageContext = storageContext,
+                presentationMode = presentationMode
             )
             _currentFeature.value = feature
             feature.load()

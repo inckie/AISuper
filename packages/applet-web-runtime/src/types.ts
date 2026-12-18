@@ -219,6 +219,8 @@ export interface AppletFeatureDef {
   name?: string;
   layout?: string;
   layouts?: Record<string, string>;
+  widgetLayout?: string;
+  supportsWidget?: boolean;
   script?: string;
   modules?: Array<{
     type: string;
@@ -260,4 +262,45 @@ export interface AppletSessionSnapshot {
   modal?: ConfirmationModalRequest | null;
   isLoading: boolean;
   error?: string | null;
+}
+
+export type TileSizeHint = 'SMALL' | 'MEDIUM' | 'WIDE';
+export type TileHealth = 'HEALTHY' | 'WARNING' | 'ERROR' | 'IDLE' | 'SYNCING';
+
+export interface TileMetric {
+  label: string;
+  value: string;
+  unit?: string | null;
+  trend?: string | null;
+}
+
+export interface TileAction {
+  id: string;
+  label: string;
+  action: string;
+  args?: JsonValue[];
+  isDestructive?: boolean;
+}
+
+export interface TileFace {
+  headline: string;
+  subheadline?: string;
+  body?: string;
+  badge?: string | null;
+  metrics?: TileMetric[];
+  actions?: TileAction[];
+}
+
+export interface TileReport {
+  surfaceId: string;
+  title: string;
+  subtitle?: string;
+  accentColor?: string | null;
+  health?: TileHealth;
+  sizeHint?: TileSizeHint;
+  front: TileFace;
+  back?: TileFace | null;
+  widgetLayoutPath?: string | null;
+  widgetLayout?: Record<string, JsonValue> | null;
+  updatedAtMs?: number;
 }

@@ -21,10 +21,17 @@ data class JsModuleDefinition(
     val name: String? = null
 )
 
+enum class FeaturePresentationMode {
+    APP,
+    WIDGET
+}
+
 @Serializable
 data class FeatureDefinition(
     val layout: String? = null,
     val layouts: Map<String, String>? = null,
+    /** Specialized declarative layout path used when presented in interactive widget mode. */
+    val widgetLayout: String? = null,
     val script: String,
     val name: String? = null,
     val modules: List<ModuleDefinition> = emptyList(),
