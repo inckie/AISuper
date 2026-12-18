@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:28.009872+00:00'
 id: applet-developer-skill
-modified: '2026-11-08T02:32:59.450757+00:00'
+modified: '2026-12-18T05:49:14.405194+00:00'
 tags:
 - skills
 - development
@@ -54,7 +54,7 @@ As an applet developer, you should rely entirely on these defined interfaces rat
 - **UI & Layouts**: See [[dynamic-interfaces-skill|Dynamic Interfaces Skill]] for how to construct valid JSON widget trees.
 - **Modal Dialogs & Confirmations**: See [[modal-dialog-system|Modal Dialog and Confirmation System]] for awaitable, non-cancellable user confirmations via `await confirm(...)` or `await showConfirmation(...)`.
 - **Widget Types**: Use `template/applet/types/layout-types.ts` as the absolute source of truth for allowed widget properties. **Do not invent non-existing properties.**
-- **Runtime Native APIs**: See `template/typescript/types/runtime-globals.d.ts` for globally injected functions available in your applet's JS environment (e.g., `setValue`, `getValue`, `httpGet`, `persistentStorageGet`).
+- **Runtime Native APIs**: See `template/typescript/types/runtime-globals.d.ts` for globally injected functions available in your applet's JS environment (e.g., `setValue`, `getValue`, `httpGet`, `persistentStorageGet`, `getPresentationMode`, `setWidgetLayout`, `setTileReport`).
 - **JS Module Creation**: See [[js-modules-creation-skill|JS Modules Creation Skill]] for critical guidelines on engine quirks (e.g., avoiding `switch` statements) and writing safe TS/JS modules.
 - **Interactive Execution**: See [[ai-harness-skill|AI Harness Skill]] for using the MCP to interactively test, debug, and reload applets.
 
@@ -71,7 +71,18 @@ It typically contains:
 ### Polyfills for Testing
 The `template/typescript` project includes polyfills that mock the native runtime APIs. This allows you to write standard Jest/Mocha unit tests for complex logic without needing to boot up the entire AISuper native engine. In accordance with [[ponytail-skill]], keep tests minimal: one runnable check for non-trivial logic.
 
-## 5. Reference Applets
+## 5. Building Interactive Widgets & Ambient Live Tiles
+
+Applets can adapt cleanly when pinned as an Android Glance widget (`FeaturePresentationMode.WIDGET`) or surfaced on a host Live Tile:
+
+1. **Declare Widget Support & Specialized Layout in `applet.json`:**
+   Set `"supportsWidget": true` on the feature and optionally point `"widgetLayout"` (or `"layouts": { "widget": "..." }`) to a compact widget layout JSON tailored for home screen dimensions.
+2. **Adapt Behavior via `getPresentationMode()` & Hooks:**
+   In `feature.js`, check `getPresentationMode()` (`"app"` vs `"widget"`). You can update the widget layout dynamically with `await setWidgetLayout(layoutJsonOrObject)` or define global `getWidgetLayout()` returning the compact layout.
+3. **Emit Ambient `TileReport`s:**
+   Call `await setTileReport(report)` (or export global `getTileReport()`) with `{ title, health, sizeHint, front: { headline, subheadline, metrics, actions }, back }` to populate FluentOS Live Tiles and Android Glance interactive cards (including clickable actions wired to your feature actions). If no dedicated `widgetLayout` is active on Android, `AISuperWidget` automatically renders the published `TileReport` card.
+
+## 6. Reference Applets
 
 Whenever you are unsure of how a feature is wired up, refer to the fully working Widgets Demo Applet.
 

@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-06-20T05:03:47.078480+00:00'
 id: ui-layout-system
-modified: '2026-11-26T08:06:13.175564+00:00'
+modified: '2026-12-18T05:49:12.337907+00:00'
 tags:
 - ui
 - layout
@@ -31,12 +31,28 @@ The UI is rendered using a "thin" layer that maps the widget tree to platform-sp
 
 *   **Native UI (`:composeApp`)**: Uses **Compose Multiplatform** to render widgets on Android, iOS, and Desktop.
 *   **Native C++ Desktop UI (`cui-app/`)**: A zero-JVM C++20 renderer built on **CUI (`v1.5.0`)** + **LunaSVG (`v3.5.0`)** with aspect-ratio-preserving Fit (`contain`) image/SVG scaling, backed in-process by Kotlin/Native (`:native-bridge`). See [[cui-native-frontend|CUI + Kotlin/Native Desktop Frontend]].
-*   **Web UI (`client-react/`)**: A recursive **React** renderer that maps the same widget tree to DOM elements.
-*   **App Widgets**: **Jetpack Glance** implementation for Android home screen widgets.
+*   **Web UI (`client-react/` & `@aisuper/applet-web-runtime`)**: A shared recursive **React** `WidgetRenderer` that maps the same widget tree to DOM elements.
+*   **App Widgets (`AISuperWidget`)**: **Jetpack Glance** implementation for Android home screen widgets.
+
+## Specialized Interactive Widget Layouts & Ambient `TileReport`
+
+Applets running as Android home screen widgets or host Live Tiles can provide dedicated widget/ambient UIs separate from their full interactive app layout:
+
+* **Presentation Mode (`FeaturePresentationMode`):** Features launch in either `FeaturePresentationMode.APP` (default) or `FeaturePresentationMode.WIDGET` (used by `WidgetAppletManager` when binding `AISuperWidget`). JS scripts can inspect the active mode at runtime via `getPresentationMode()` (`"app"` or `"widget"`).
+* **Specialized Widget Layout (`widgetLayout`):**
+  * **Declarative:** Features may declare `"widgetLayout": "files/my_widget_layout.json"` (or `layouts["widget"]`) on `FeatureDefinition`. When running in `WIDGET` mode, `Feature` prioritizes loading it into `Feature.widgetLayoutRoot` (and falls back to the main layout otherwise).
+  * **Programmatic / Dynamic:** JS scripts can call `setWidgetLayout(layoutJsonOrObject)` at runtime or export a `getWidgetLayout()` hook invoked when the feature initializes.
+* **Ambient Telemetry (`TileReport` & `TileReportRegistry`):**
+  * Defined in shared `packages/rpc-core` (`com.damn.aisuper.ambient`: `TileReport`, `TileFace`, `TileMetric`, `TileAction`, `TileSizeHint`, `TileHealth`).
+  * Features can publish ambient reports via `setTileReport(report)` (or export `getTileReport()`), updating `Feature.tileReport` and emitting `notifications/tileUpdated` in `TileReports` (`TileReportRegistry`).
+* **Android Glance Rendering Priority (`AISuperWidget.kt`):**
+  1. `widgetLayoutRoot` → renders the specialized Glance widget layout tree (`RenderWidget(...)`).
+  2. `tileReport` → falls back to `RenderTileReport(...)`, rendering title/health badge, headline/subheadline, metrics, and interactive `FilledButton` actions wired to `WidgetActionCallback`.
+  3. `layoutRoot` → falls back to the standard full feature layout.
 
 ## Modal Dialogs & Alerts
 
-Modal dialogs (such as awaitable, non-cancellable confirmations) are managed by a separate modal context provider (`ModalContextProvider` in Compose, persistent `cui_dialog_begin` in `cui-app`) completely outside the widget rendering tree. See [[modal-dialog-system|Modal Dialog and Confirmation System]].
+Modal dialogs (such as awaitable, non-cancellable confirmations) are managed by a separate modal context provider (`ModalContextProvider` in Compose, persistent `cui_dialog_begin` in `cui-app`, `ModalHostState` parity in web workers) completely outside the widget rendering tree. See [[modal-dialog-system|Modal Dialog and Confirmation System]].
 
 ## Design Patterns
 For more details on building interfaces, see the [[dynamic-interfaces-skill|Dynamic Interfaces Skill]].

@@ -3,7 +3,7 @@ categories:
 - skills
 created: '2026-06-20T04:51:14.261146+00:00'
 id: native-modules-skill
-modified: '2026-09-15T12:09:29.607574+00:00'
+modified: '2026-12-18T05:49:08.178820+00:00'
 tags:
 - skills
 - native-modules
@@ -16,11 +16,11 @@ type: leaf
 
 # Native Module Development Skill
 
-This guide outlines the process for adding new native capabilities (modules) to the AISuper runtime.
+This guide outlines the process for adding new native capabilities (modules) to the AISuper runtime, as well as bridging seamlessly between AISuper `FeatureModule`s and shared `RpcSurface`s from `packages/rpc-core`.
 
 ## 1. Architectural Overview
 
-Native modules bridge the gap between the JavaScript execution environment and the underlying platform (JVM/Android). They are implemented as `FeatureModule`s and registered via `FeatureModuleFactory`.
+Native modules bridge the gap between the JavaScript execution environment and the underlying platform (JVM/Android/KMP). They are implemented as `FeatureModule`s and registered via `FeatureModuleFactory`.
 
 ### Key Components
 - **`FeatureModule`**: The implementation of the module logic.
@@ -92,7 +92,21 @@ cd modules-ts
 npm run sync-template
 ```
 
-## 3. Best Practices
+## 3. `RpcSurface` Interoperability (`FeatureModule` ↔ `RpcSurface`)
+
+AISuper's `:shared` module (`com.damn.aisuper.modules.impl.rpc`) interoperates bidirectionally with `packages/rpc-core` without JVM-only reflection:
+
+* **Reverse Bridge — Exposing `FeatureModule`s as `RpcSurface` (`FeatureModuleRpcSurface` & `DescribableFeatureModule`):**
+  * `FeatureModuleHost` captures functions registered by attached `FeatureModule`s inside `FeatureModuleRpcSurface` (`commonMain`) and automatically registers them in `SurfaceRegistry`, making any AISuper native module callable over JSON-RPC 2.0 and MCP.
+  * Implement optional `DescribableFeatureModule` (`methodDescriptors(surfaceName)`) on a `FeatureModule` to attach rich `MethodDescriptor` / `ParamDescriptor` schemas instead of generic fallback positional args metadata.
+* **Forward Bridge — Calling `RpcSurface`s from Applets (`RpcSurfaceFeatureModule`):**
+  * `RpcSurfaceFeatureModuleFactory` (`type = "rpcSurface"`) exposes `rpc_discover` and `rpc_call` to JS scripts while enforcing optional `RpcScope` permissions.
+  * Supplying `"url"` (plus optional `"remoteSurfaceName"` and `"headers"` JSON) in `definition.config` automatically constructs a `KtorHttpRpcTransport` + `RemoteRpcSurface`, runs `refreshDiscovery()`, and registers the remote surface into `SurfaceRegistry`.
+* **Remote MCP & HTTP RPC (`KtorHttpRpcTransport` & `McpHttpFeatureModule`):**
+  * `KtorHttpRpcTransport` provides KMP `commonMain` HTTP JSON-RPC 2.0 transport via Ktor `HttpClient`.
+  * `McpHttpFeatureModule` uses `KtorHttpRpcTransport` + `RemoteRpcSurface` under the hood rather than duplicating raw HTTP JSON-RPC framing.
+
+## 4. Best Practices
 
 - **Ponytail Discipline**: Adhere strictly to [[ponytail-skill|Ponytail AI Development Skill]]. Do NOT create abstract module hierarchies or speculative factory layers. Implement `FeatureModule` directly, keep bridge signatures minimal, and rely on standard Kotlin constructs and Coroutines.
 - **Argument Parsing**: Use helper extensions like `jsonPrimitive.contentOrNull` to safely extract values from `JsonElement`.
@@ -101,7 +115,7 @@ npm run sync-template
 - **Error Handling**: Catch exceptions within callbacks and return a meaningful `JsonElement` (or `JsonNull`) to the JS environment.
 - **Documentation**: Update the [[ai-harness-skill|AI Harness Skill]] if the new module introduces significant new capabilities that an external AI model should be aware of.
 
-## 4. Troubleshooting
+## 5. Troubleshooting
 
 - **"Function not found" in JS**: Ensure the function name is included in the factory's `exposedFunctions` set.
 - **Type mismatch**: Remember that Keight converts JS types to `JsonElement`. Numbers from JS might come in as `JsonPrimitive` containing a string or a numeric type; use `doubleOrNull()` or `longOrNull()` carefully.

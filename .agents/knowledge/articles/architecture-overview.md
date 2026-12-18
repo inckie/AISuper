@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-11-26T08:06:39.075794+00:00'
+modified: '2026-12-18T05:49:06.095897+00:00'
 tags:
 - architecture
 - overview
@@ -24,10 +24,10 @@ The AI Super App is a container application designed to load and execute dynamic
 
 ---
 
-## Gradle Module Structure
+## Gradle & Shared Package Structure
 
 ```
-:androidApp  ──► :composeApp ──► :shared
+:androidApp  ──► :composeApp ──► :shared ──► packages/rpc-core (KMP)
                       │               ▲
                       └──► :applet-provider ──► :shared
                                  ▲              │
@@ -39,23 +39,32 @@ The AI Super App is a container application designed to load and execute dynamic
 cui-app/ (C++20 + CUI + LunaSVG)
 
 client-react/ (npm/Vite)  ── REST/SSE ──► :server
+   └─ consumes packages/applet-web-runtime + packages/rpc-core-ts
 modules-ts/   (npm/tsc)   ── compiled JS loaded at runtime by :shared engine
 ```
+
+### Shared Packages (`packages/`)
+Reusable protocol, storage, ambient tile, and React web runtime libraries shared between AISuper and FluentOS:
+
+| Package | Stack / Role | Key Contents |
+|---|---|---|
+| `packages/rpc-core` (`:rpc-core`) | Kotlin Multiplatform (`commonMain`) | `rpc/` (`RpcSurface`, `RpcRouter`, `SurfaceRegistry`, `ReflectiveRpcSurface`, `RemoteRpcSurface`, `McpServer`, `RpcTransport`), `toolbox/` (scopes & descriptors), `storage/` (`StateStorage`, `ScopedStateStorage`, `InMemoryStateStorage`, `StorageScope`), `ambient/` (`TileReport`, `TileReportRegistry`) |
+| `packages/rpc-core-ts` (`@aisuper/rpc-core`) | TypeScript | `src/reflection.ts` (TC39 decorator metadata, `TsSurfaceRegistry`, `TsRpcRouter`), `src/transports.ts` (`HttpRpcTransport`, `WebSocketRpcTransport`, `LocalRpcTransport`), `src/index.ts` |
+| `packages/applet-web-runtime` (`@aisuper/applet-web-runtime`) | React + TypeScript | `src/types.ts` (layout, confirmation modal, and `TileReport` TS mirrors), `src/layoutUtils.ts`, `src/WidgetRenderer.tsx`, `src/appletLoader.ts`, `src/index.ts` |
 
 ### `:shared`  *(Kotlin Multiplatform library)*
 Targets: `android`, `iosArm64`, `iosSimulatorArm64`, `jvm`, `js`, `wasmJs`, `mingwX64`, `linuxX64`, `macosArm64` (`quickjsMain`, `composeAudioMain`, `desktopNativeMain`).
 
-The **pure logic core** – no Compose, no platform UI, no server wiring.
-Contains:
+The **pure logic core** – no Compose, no platform UI, no server wiring. Uses `packages/rpc-core` for `storage/`, `rpc/`, and `ambient/`. Contains:
 
 | Sub-package | Contents |
 |---|---|
-| `runtime/` | `Applet`, `Feature`, `AppletManifest`, `AppletResourceLoader`, `StorageBindings`, `XmlJsonParser` |
+| `runtime/` | `Applet`, `Feature`, `FeaturePresentationMode` (`APP`, `WIDGET`), `widgetLayoutRoot`, `tileReport`, `AppletManifest`, `AppletResourceLoader`, `StorageBindings`, `XmlJsonParser` |
 | `engine/` | `AppJSEngine` interface, `KeightJSEngine` / `QuickJS` engines, `createAppJSEngine()` expect/actual, `JsonBridgeConversion` |
 | `layout/` | Serializable widget model: `Widget` union, `LayoutRoot`, `StyleSheet`, `StyleRule`, `StyleTokens` |
 | `modal/` | Decoupled modal system: `ModalRequest`, `ConfirmationRequest`, `ModalHostState`, `DefaultModalHostState` (see [[modal-dialog-system|Modal Dialog System]]) |
-| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost`, `FeatureModuleFactory`; built-in impls: `http`, `audioPlayer`, `geolocation`, `jsModule`, `mcpHttp` |
-| `storage/` | `StateStorage`, `InMemoryStateStorage`, `PersistentStateStorage`, `CompositeStateStorage`, `ScopedStateStorage` (see [[state-management-and-persistence|State Management and Persistence]]) |
+| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
+| `storage/` | Re-exports/binds shared `StateStorage`, `ScopedStateStorage`, `PersistentStateStorage`, `CompositeStateStorage` from `packages/rpc-core` (see [[state-management-and-persistence|State Management and Persistence]]) |
 
 ### `:applet-provider`  *(Kotlin Multiplatform library)*
 Targets: `android`, `iosArm64`, `iosSimulatorArm64`, `jvm`, `js`, `wasmJs`.
@@ -83,7 +92,7 @@ Responsible for **all Compose UI rendering, applet picker/status bar host UI, an
 | `commonMain/layout/` | `LayoutRenderUtils.kt`, `ColorUtils.kt` |
 | `androidMain/applet/` | `AndroidAppletScanner.kt`, `AndroidSafDirectoryAppletProvider.kt`, `AndroidZipAppletProvider.kt`, `AndroidShortcutHelper.kt` |
 | `androidMain/layout/frontend/glance/` | `GlanceLayoutRenderer.kt` – App Widgets via Jetpack Glance |
-| `androidMain/` | `MainActivity.kt`, `AISuperWidget.kt`, widget helpers |
+| `androidMain/widget/` | `WidgetAppletManager.kt` (`FeaturePresentationMode.WIDGET`), `AISuperWidget.kt` (`widgetLayoutRoot` / `RenderTileReport` / `layoutRoot`), widget config helpers |
 | `jvmMain/` | `main.kt` – Desktop Compose window with picker, folder/file dialogs, drag-and-drop, and MCP harness |
 | `webMain/` | `main.kt` – Browser Compose canvas |
 
@@ -101,34 +110,10 @@ Thin Android app module that depends on `:composeApp`. Provides `AndroidManifest
 ### `:server`  *(JVM application – Ktor)*
 A **headless HTTP server** that runs applets server-side and exposes them over REST + SSE so web/remote clients can drive them without a native runtime. Contains the headless layer (`com.damn.aisuper.headless`: `HeadlessSessionManager`, `HeadlessSession`, `HeadlessApiModels`, `RemoteAppletClient`).
 
-Entry point: `ServerMain.kt`
-1. Resolves an optional CLI applet path via `JvmAppletScanner.resolveAppletPath(...)` or falls back to `AppletProviders.filesystem()`.
-2. Creates a `HeadlessSessionManager` (one `Applet` per session).
-3. Starts Ktor/Netty on `:8080`.
-
-REST API:
-
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/health` | Liveness check |
-| `POST` | `/sessions` | Create session; body `{"manifestPath": "..."}` |
-| `GET` | `/sessions` | List active session IDs |
-| `GET` | `/sessions/{id}/state` | Current state snapshot |
-| `POST` | `/sessions/{id}/action` | Dispatch action; body `{"action","args"}` |
-| `POST` | `/sessions/{id}/value` | Set widget value; body `{"id","value"}` |
-| `POST` | `/sessions/{id}/module-command` | Module command; body `{"moduleType","target","command","args"}` |
-| `GET` | `/sessions/{id}/events` | SSE stream – emits `event: state` on every state change |
+Entry point: `ServerMain.kt` (`GET /health`, `POST /sessions`, `GET /sessions`, `GET /sessions/{id}/state`, `POST /sessions/{id}/action`, `POST /sessions/{id}/value`, `POST /sessions/{id}/module-command`, `GET /sessions/{id}/events`).
 
 ### `client-react/`  *(Vite + React + TypeScript)*
-**Browser UI** that connects to `:server` and renders applet layouts in the DOM.
-
-| File | Responsibility |
-|---|---|
-| `src/api.ts` | `serverApi` object – all REST calls with content-type / error-body handling |
-| `src/App.tsx` | Root component: session state, inline `EventSource` SSE, settings & debug panels |
-| `src/WidgetRenderer.tsx` | Recursive widget-tree → React DOM renderer; focus registry; framework label |
-| `src/types.ts` | TypeScript mirror of the Kotlin layout model types |
-| `src/layoutUtils.ts` | `parseJsonInput()` safe JSON helper |
+**Browser UI** that connects to `:server` via `src/api.ts` + `src/App.tsx`, delegating declarative widget rendering, shared layout types, and JSON helpers to **`@aisuper/applet-web-runtime`** (`packages/applet-web-runtime`) and RPC transport utilities to **`@aisuper/rpc-core`** (`packages/rpc-core-ts`).
 
 ### `modules-ts/`  *(npm + TypeScript)*
 TypeScript source for JavaScript modules loaded by the engine at runtime.
@@ -143,16 +128,17 @@ TypeScript source for JavaScript modules loaded by the engine at runtime.
 Platform entry point (MainActivity / main.kt / …)
   └─ AppletScanner (directory / SAF / ZIP) → AppletPickerScreen
        └─ AppletProvider → AppletResourceLoader
-            └─ Applet.loadApplet(entryPath)
+            └─ Applet.loadApplet(entryPath, presentationMode = APP | WIDGET)
                  ├─ Parse AppletManifest
                  ├─ Launch entry Feature
-                 │   ├─ Load layout JSON → Widget tree (LayoutRoot)
+                 │   ├─ Load layout JSON → layoutRoot (& widgetLayout / layouts["widget"] when WIDGET)
                  │   ├─ Load + evaluate feature script (AppJSEngine / Keight)
-                 │   ├─ Attach FeatureModules via FeatureModuleHost
-                 │   └─ Call script.initialize()
+                 │   ├─ Attach FeatureModules via FeatureModuleHost → mirrors into SurfaceRegistry
+                 │   └─ Call script.initialize() (+ getWidgetLayout() / getTileReport() in WIDGET mode)
                  ├─ modalHost (StateFlow<ModalRequest?>) → ModalContextProvider (Compose Dialogs)
-                 └─ currentFeature / layoutRoot / values (StateFlows)
-                      └─ AppletStatusBar + RikkaLayoutRenderer / Material3LayoutRenderer → Compose UI
+                 └─ currentFeature / layoutRoot / widgetLayoutRoot / tileReport / values (StateFlows)
+                      ├─ App: AppletStatusBar + RikkaLayoutRenderer / Material3LayoutRenderer → Compose UI
+                      └─ Home Widget: AISuperWidget (widgetLayoutRoot → RenderTileReport → layoutRoot)
 ```
 
 ### Headless / Web path (`:server` + `client-react`)
@@ -167,21 +153,21 @@ client-react (browser)
                                                                      ├─ snapshot() → REST response
                                                                      └─ events Flow → SSE stream
   ◄── event: state ──────────────────────────────────────────────────────────────────────
-  EventSource in App.tsx → WidgetRenderer.tsx → React DOM
+  EventSource in App.tsx → @aisuper/applet-web-runtime WidgetRenderer → React DOM
 ```
 
 ### User action dispatch
 
 ```
-UI event (Compose click / React button)
+UI event (Compose click / React button / Glance WidgetActionCallback)
   ├─ [Native]  Feature.handleAction(action, args)
   └─ [Web]     POST /sessions/{id}/action → applet.handleAction(action, args)
                     └─ AppJSEngine.callFunction(actionName, args)
                          └─ JS feature script function
-                              ├─ May call registered Kotlin module functions
+                              ├─ May call registered Kotlin module functions or bridged RpcSurfaces
                               ├─ May call await confirm(...) → modalHost.showConfirmation()
-                              ├─ May call setValue(key, value) → values StateFlow emits
-                              └─ Layout / values changes → snapshot pushed to client (SSE / recompose)
+                              ├─ May call setValue(key, value), setWidgetLayout(...), or setTileReport(...)
+                              └─ Layout / tile / values changes → snapshot pushed to client (SSE / recompose / Glance)
 ```
 
 ---
@@ -189,16 +175,16 @@ UI event (Compose click / React button)
 ## Platform Backends & Security Model
 
 ### Platform Matrix
-* **Android**: QuickJS (Keight), `SharedPreferences` (`KStorage`), Compose + Glance (App Widgets), SAF/ZIP applet loading & pinned/dynamic shortcuts
+* **Android**: QuickJS (Keight), `SharedPreferences` (`KStorage`), Compose + Glance (`AISuperWidget` with specialized widget layouts & `TileReport` cards), SAF/ZIP applet loading & pinned/dynamic shortcuts
 * **iOS**: QuickJS (Keight), `UserDefaults` (`KStorage`), Compose Multiplatform
 * **Desktop/JVM**: QuickJS (Keight), file-based properties (`KStorage`), Compose for Desktop / Lanterna TUI, directory/ZIP/drag-and-drop applet loading
 * **Desktop Native (CUI + Kotlin/Native)**: `:native-bridge` (`aisuper_core` DLL/so/dylib) + `cui-app/` (C++20 + CUI v1.5.0 + LunaSVG), QuickJS + Keight, Ktor WinHttp/Curl, file-backed `PersistentStateStorage`, stub audio player
 * **Web / Browser (Compose)**: Native browser JS, `LocalStorage` (`KStorage`), Compose for Web canvas
-* **Web / Browser (React)**: No Kotlin; `client-react/` connects to `:server` via REST/SSE with server-side storage
+* **Web / Browser (React)**: No Kotlin; `client-react/` (`@aisuper/applet-web-runtime` + `@aisuper/rpc-core`) connects to `:server` via REST/SSE with server-side storage
 
 ### Security Model
-1. **Scope Enforcement**: `ScopedStateStorage` prevents cross-scope access (see [[state-management-and-persistence|State Management and Persistence]]).
+1. **Scope Enforcement**: `ScopedStateStorage` (in shared `packages/rpc-core`) prevents cross-scope access (`Applet`, `Feature`, `Module`, `ModuleGlobal`, and isolated `Pod`; see [[state-management-and-persistence|State Management and Persistence]]).
 2. **Script Isolation**: JS executes in a sandboxed engine; only explicitly registered host functions are callable.
-3. **Function Registration**: Native modules declare their exact JS surface via `registerFunction` / `registerSuspendFunction`.
+3. **Function Registration**: Native modules declare their exact JS surface via `registerFunction` / `registerSuspendFunction` (and optionally `DescribableFeatureModule` for rich `RpcSurface` descriptors).
 4. **Type Validation**: Automatic `JsonElement` ↔ JS conversion via `JsonBridgeConversion`.
 5. **No Direct File Access**: All I/O is routed through controlled modules.
