@@ -14,13 +14,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntRect
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import com.damn.aisuper.ai.AiAgent
 import com.damn.aisuper.ai.AiChatScreen
 import com.damn.aisuper.ai.AiMessage
@@ -41,10 +47,14 @@ import com.damn.aisuper.harness.AppletPackaging
 import com.damn.aisuper.host.ActiveAppletSession
 import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
+import com.damn.aisuper.host.SidePaneLayout
+import com.damn.aisuper.host.WindowFold
+import com.damn.aisuper.host.splitPanes
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -292,36 +302,45 @@ class MainActivity : ComponentActivity() {
                 showSettings = false
             }
 
-            App(
-                activeSession = activeSession,
-                hostState = hostState,
-                hostActions = hostActions,
-                showPicker = showPicker,
-                onOpenPicker = {
-                    refreshDirectoryScan()
-                    refreshMcpState()
-                    showPicker = true
-                },
-                onClosePicker = {
-                    if (activeSession != null) showPicker = false
-                },
-                onCloseApplet = {
-                    leaveWorkspace {
-                        mcpHost.stop()
+            val folds by remember { windowFolds() }.collectAsState(emptyList())
+            // The smallest width does not shrink with the keyboard, and leaves phones in landscape out
+            val isWide = LocalConfiguration.current.smallestScreenWidthDp >= 600
+            val showChat = showAi && !showSettings && !showPicker && agent != null && activeSession != null
+            SidePaneLayout(
+                split = { width, height, density -> splitPanes(width, height, isWide, folds, density) },
+                side = if (showChat) ({ isBeside -> AiChat(isBeside) }) else null
+            ) {
+                App(
+                    activeSession = activeSession,
+                    hostState = hostState,
+                    hostActions = hostActions,
+                    showPicker = showPicker,
+                    onOpenPicker = {
+                        refreshDirectoryScan()
                         refreshMcpState()
-                        activeSession = null
                         showPicker = true
-                    }
-                },
-                showSettings = showSettings,
-                onShowSettings = {
-                    refreshMcpState()
-                    showSettings = it
-                },
-                platformSettings = { AiProviderSettings(aiSettings.value, onChange = ::updateAiSettings) }
-            )
+                    },
+                    onClosePicker = {
+                        if (activeSession != null) showPicker = false
+                    },
+                    onCloseApplet = {
+                        leaveWorkspace {
+                            mcpHost.stop()
+                            refreshMcpState()
+                            activeSession = null
+                            showPicker = true
+                        }
+                    },
+                    showSettings = showSettings,
+                    onShowSettings = {
+                        refreshMcpState()
+                        showSettings = it
+                    },
+                    platformSettings = { AiProviderSettings(aiSettings.value, onChange = ::updateAiSettings) }
+                )
+            }
 
-            AiOverlay()
+            AiDialogs()
         }
     }
 
@@ -409,33 +428,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ponytail: assumes the content fills the window; before Android 15 a horizontal fold is off by the status bar
+    private fun windowFolds() = WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { info ->
+        info.displayFeatures.filterIsInstance<FoldingFeature>().map {
+            WindowFold(
+                bounds = IntRect(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom),
+                isVertical = it.orientation == FoldingFeature.Orientation.VERTICAL,
+                isSeparating = it.isSeparating
+            )
+        }
+    }
+
     @Composable
-    private fun AiOverlay() {
-        val currentAgent = agent
+    private fun AiChat(isBeside: Boolean) {
+        val currentAgent = agent ?: return
+        val session = activeSession ?: return
+        val isZip = session.entry.sourceKind == AppletSourceKind.ZIP
+        BackHandler { showAi = false }
+        val provider = aiSettings.value.provider
+        MaterialTheme {
+            AiChatScreen(
+                agent = currentAgent,
+                title = session.entry.name,
+                provider = provider,
+                commitLabel = if (isZip) "Repack zip" else "Commit",
+                isBeside = isBeside,
+                onSend = { text -> provider?.let { runAgent(currentAgent, text, it, isZip) } },
+                onStop = { agentJob?.cancel() },
+                onCommit = { commitChanges() },
+                onDiscard = {
+                    currentAgent.overlay.discard()
+                    currentAgent.note("The user discarded all uncommitted changes")
+                    hostActions.reloadActiveApplet()
+                },
+                onOpenSettings = { showSettings = true },
+                onClose = { showAi = false }
+            )
+        }
+    }
+
+    @Composable
+    private fun AiDialogs() {
         val session = activeSession
         val isZip = session?.entry?.sourceKind == AppletSourceKind.ZIP
         MaterialTheme {
-            if (showAi && !showSettings && currentAgent != null && session != null) {
-                BackHandler { showAi = false }
-                val provider = aiSettings.value.provider
-                AiChatScreen(
-                    agent = currentAgent,
-                    title = session.entry.name,
-                    provider = provider,
-                    commitLabel = if (isZip) "Repack zip" else "Commit",
-                    onSend = { text -> provider?.let { runAgent(currentAgent, text, it, isZip) } },
-                    onStop = { agentJob?.cancel() },
-                    onCommit = { commitChanges() },
-                    onDiscard = {
-                        currentAgent.overlay.discard()
-                        currentAgent.note("The user discarded all uncommitted changes")
-                        hostActions.reloadActiveApplet()
-                    },
-                    onOpenSettings = { showSettings = true },
-                    onClose = { showAi = false }
-                )
-            }
-
             if (askRepack && session != null) {
                 AlertDialog(
                     onDismissRequest = { askRepack = false },

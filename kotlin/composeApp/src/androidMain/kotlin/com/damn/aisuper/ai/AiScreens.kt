@@ -51,6 +51,8 @@ fun AiChatScreen(
     provider: AiProvider?,
     /** "Commit" for folders, "Repack zip" for archives. */
     commitLabel: String,
+    /** Next to the running applet, not on top of it. */
+    isBeside: Boolean,
     onSend: (String) -> Unit,
     onStop: () -> Unit,
     onCommit: () -> Unit,
@@ -70,7 +72,7 @@ fun AiChatScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Header("AI: $title", closeLabel = "Applet", onClose = onClose) {
+            Header("AI: $title", closeLabel = if (isBeside) "\u2715 Close" else "\u2190 Applet", onClose = onClose) {
                 TextButton(onClick = { agent.clear() }, enabled = status == null && messages.isNotEmpty()) { Text("Clear") }
                 TextButton(onClick = onOpenSettings) { Text("Settings") }
             }
@@ -286,7 +288,7 @@ fun AiProviderSettings(settings: AiSettings, onChange: (AiSettings) -> Unit) {
 @Composable
 private fun Header(title: String, closeLabel: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onClose) { Text("\u2190 $closeLabel") }
+        TextButton(onClick = onClose) { Text(closeLabel) }
         Text(
             title,
             style = MaterialTheme.typography.titleSmall,
