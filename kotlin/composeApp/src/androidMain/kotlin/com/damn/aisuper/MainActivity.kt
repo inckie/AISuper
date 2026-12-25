@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val aiSettingsStore by lazy { AiSettingsStore(applicationContext) }
     private var agent by mutableStateOf<AiAgent?>(null)
     private var agentJob: Job? = null
+    private var aiDraft by mutableStateOf("")
     private var showAi by mutableStateOf(false)
     private var showSettings by mutableStateOf(false)
     private val aiSettings by lazy { mutableStateOf(aiSettingsStore.load()) }
@@ -255,6 +256,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
+        // The app bars are always light
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         AndroidAppContextHolder.appContext = applicationContext
         AndroidAppContextHolder.currentActivity = this
 
@@ -453,6 +456,8 @@ class MainActivity : ComponentActivity() {
                 provider = provider,
                 commitLabel = if (isZip) "Repack zip" else "Commit",
                 isBeside = isBeside,
+                draft = aiDraft,
+                onDraftChange = { aiDraft = it },
                 onSend = { text -> provider?.let { runAgent(currentAgent, text, it, isZip) } },
                 onStop = { agentJob?.cancel() },
                 onCommit = { commitChanges() },
@@ -574,6 +579,7 @@ class MainActivity : ComponentActivity() {
     private fun leaveNow(then: () -> Unit) {
         agentJob?.cancel()
         agent = null
+        aiDraft = ""
         showAi = false
         askRepack = false
         then()
