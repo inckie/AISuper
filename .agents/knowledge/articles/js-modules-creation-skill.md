@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:58.173333+00:00'
 id: js-modules-creation-skill
-modified: '2026-11-26T05:50:10.132144+00:00'
+modified: '2026-12-25T22:49:09.342816+00:00'
 tags:
 - skills
 - js-modules
@@ -202,11 +202,10 @@ The parser automatically decodes XML entities, extracts attributes into an `@att
 Following [[ponytail-skill]], non-trivial module logic must leave ONE runnable check behind:
 - Parser/unit checks (Node):
   - `modules-ts/tests/*.test.mjs`
-- Vitest + Polyfills (`modules-ts/tests/test-setup.ts`):
-  - Provides `setupTestEnvironment()`, `mockHttpGet(url, response)`, `parseXmlString(xml)` (matching Kotlin `XmlJsonParser` output), and sample fixtures (e.g. `MetroMoverTestData`).
-  - Call `setupTestEnvironment()` in `beforeEach()`, register mock responses with `mockHttpGet()`, and assert parsed outputs without booting the Kotlin runtime.
+  - Load the real modules from `modules-ts/modules`, as `modules.test.mjs` does. A test that copies the logic proves nothing.
+  - `modules-ts/test-setup.ts` provides `setupTestEnvironment()`, `mockHttpGet(url, response)` and `parseXmlString(xml)`, which matches the output of Kotlin's `XmlJsonParser`.
 - Keight behavior (JVM common tests):
-  - `composeApp/src/commonTest/kotlin/com/damn/aisuper/engine/KeightJSModuleIntegrationTest.kt`
+  - `kotlin/composeApp/src/commonTest/kotlin/com/damn/aisuper/engine/KeightJSModuleIntegrationTest.kt`
 
 ## 9) Useful commands (Windows PowerShell)
 
@@ -226,8 +225,8 @@ Set-Location "D:\Work\Mobile\Android\AISuper"
 .\gradlew.bat :composeApp:jvmTest --tests "com.damn.aisuper.engine.KeightJSModuleIntegrationTest"
 
 # Run Node unit tests
-Set-Location "D:\Work\Mobile\Android\AISuper\modules-ts\tests"
-node --test *.test.mjs
+Set-Location "D:\Work\Mobile\Android\AISuper\modules-ts"
+npm test
 ```
 
 ## 10) Debugging checklist when a module call silently fails or errors
