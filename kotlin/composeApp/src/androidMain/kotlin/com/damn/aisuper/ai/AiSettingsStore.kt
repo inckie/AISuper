@@ -13,7 +13,13 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Providers and API keys, encrypted with an AES key that never leaves the Android Keystore. */
+/**
+ * Providers and API keys, encrypted with an AES key that never leaves the Android Keystore.
+ *
+ * @wk-id ai-settings-store
+ * @wk-tags kotlin, android, ai, settings
+ * @wk-categories ai-applet-editing
+ */
 class AiSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("ai_settings", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }

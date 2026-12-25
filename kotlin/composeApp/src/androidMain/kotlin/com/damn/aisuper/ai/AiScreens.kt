@@ -3,11 +3,13 @@ package com.damn.aisuper.ai
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -51,6 +53,11 @@ fun AiChatScreen(
     provider: AiProvider?,
     /** "Commit" for folders, "Repack zip" for archives. */
     commitLabel: String,
+    /** Next to the running applet, not on top of it. */
+    isBeside: Boolean,
+    /** Text typed but not sent; kept by the caller, so it survives closing the chat. */
+    draft: String,
+    onDraftChange: (String) -> Unit,
     onSend: (String) -> Unit,
     onStop: () -> Unit,
     onCommit: () -> Unit,
@@ -60,83 +67,87 @@ fun AiChatScreen(
 ) {
     val messages by agent.messages.collectAsState()
     val status by agent.status.collectAsState()
-    var input by remember { mutableStateOf("") }
     var changes by remember { mutableStateOf(0) }
     val listState = rememberLazyListState()
     LaunchedEffect(messages.size, status) {
         changes = agent.overlay.changeCount()
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+        if (messages.isNotEmpty()) listState.animateScrollToItem(0)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Header("AI: $title", closeLabel = "Applet", onClose = onClose) {
-                TextButton(onClick = { agent.clear() }, enabled = status == null && messages.isNotEmpty()) { Text("Clear") }
-                TextButton(onClick = onOpenSettings) { Text("Settings") }
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (messages.isEmpty()) item { Intro(provider, onOpenSettings) }
-                items(messages) { MessageRow(it) }
-            }
-
-            if (status != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(
-                        status.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onStop) { Text("Stop") }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Half open like a laptop with the keyboard up: leave the little room there is to the messages
+            val isShort = maxHeight < 240.dp
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!isShort) Header(if (isBeside) "AI" else "AI: $title", closeLabel = if (isBeside) "\u2715 Close" else "\u2190 Applet", onClose = onClose) {
+                    TextButton(onClick = { agent.clear() }, enabled = status == null && messages.isNotEmpty()) { Text("Clear") }
+                    TextButton(onClick = onOpenSettings) { Text("Settings") }
                 }
-            } else if (changes > 0) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    reverseLayout = true, // stays at the newest message when the keyboard or a fold takes room
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top)
+                ) {
+                    if (messages.isEmpty()) item { Intro(provider, onOpenSettings) }
+                    items(messages.asReversed()) { MessageRow(it) }
+                }
+
+                if (status != null) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Text(
-                            if (changes == 1) "1 unsaved file" else "$changes unsaved files",
+                            status.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onDiscard) { Text("Discard") }
-                        Button(onClick = onCommit) { Text(commitLabel) }
+                        TextButton(onClick = onStop) { Text("Stop") }
+                    }
+                } else if (changes > 0) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (changes == 1) "1 unsaved file" else "$changes unsaved files",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onDiscard) { Text("Discard") }
+                            Button(onClick = onCommit) { Text(commitLabel) }
+                        }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    placeholder = { Text(if (agent.isNew) "Describe the applet you want" else "What should change?") },
-                    maxLines = 5,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = {
-                        onSend(input.trim())
-                        input = ""
-                    },
-                    enabled = status == null && input.isNotBlank() && !provider?.model.isNullOrBlank()
-                ) { Text("Send") }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = onDraftChange,
+                        placeholder = { Text(if (agent.isNew) "Describe the applet you want" else "What should change?") },
+                        maxLines = if (isShort) 2 else 5,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            onSend(draft.trim())
+                            onDraftChange("")
+                        },
+                        enabled = status == null && draft.isNotBlank() && !provider?.model.isNullOrBlank()
+                    ) { Text("Send") }
+                }
             }
         }
     }
@@ -285,8 +296,8 @@ fun AiProviderSettings(settings: AiSettings, onChange: (AiSettings) -> Unit) {
 
 @Composable
 private fun Header(title: String, closeLabel: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onClose) { Text("\u2190 $closeLabel") }
+    Row(modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onClose) { Text(closeLabel) }
         Text(
             title,
             style = MaterialTheme.typography.titleSmall,

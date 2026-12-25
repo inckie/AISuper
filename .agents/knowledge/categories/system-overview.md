@@ -41,6 +41,7 @@ Overview of the core engineering foundations and execution environments powering
 - **[[modal-dialog-system|Modal Dialog and Confirmation System]]**: Awaitable, non-cancellable confirmation modal architecture ensuring user verification for security-critical actions across all runtimes.
 - **[[state-management-and-persistence|State Management and Persistence]]**: Type-safe, scope-isolated dual-storage architecture (transient in-memory and persistent `KStorage` backends) across `APPLET`, `FEATURE`, `MODULE`, and `MODULE_GLOBAL` scopes.
 - **[[applet-lifecycle|Applet Lifecycle and Loading]]**: Technical details on how applets are packaged, distributed, verified, and dynamically loaded across platforms, including JVM Desktop and Lanterna TUI packaging.
+- **[[ai-applet-editing|Editing Applets with AI on Android]]**: The in-app AI chat: model providers and Settings, in-memory staging, commit and zip repack with backups, pack/unpack, and the side-by-side layout on tablets and foldables.
 
 ### AI Developer Capabilities & Tooling
 - **[[skills|AI Developer Skills]]**: Index of specialized skills, developer workflows, and Model Context Protocol (MCP) tooling enabling AI agents to design, generate, debug, and test applets.
