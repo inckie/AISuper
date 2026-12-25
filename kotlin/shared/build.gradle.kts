@@ -22,6 +22,7 @@ kotlin {
             }
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
     }
 
     listOf(
@@ -85,6 +86,7 @@ kotlin {
                 kotlin.srcDir("src/androidSamsungHealthEnabled/kotlin")
             }
             kotlin.srcDir("src/jvmAndroidShared/kotlin") // MCP harness, shared with jvmMain
+            kotlin.srcDir("../../packages/android-calendar/src/main/kotlin") // reusable by FluentOS
             dependencies {
                 implementation(libs.ktor.server.core)
                 implementation(libs.ktor.server.cio)

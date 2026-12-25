@@ -50,6 +50,7 @@ Reusable protocol, storage, ambient tile, and React web runtime libraries shared
 |---|---|---|
 | `packages/rpc-core` (`:rpc-core`) | Kotlin Multiplatform (`commonMain`) | `rpc/` (`RpcSurface`, `RpcRouter`, `SurfaceRegistry`, `ReflectiveRpcSurface`, `RemoteRpcSurface`, `McpServer`, `RpcTransport`), `toolbox/` (scopes & descriptors), `storage/` (`StateStorage`, `ScopedStateStorage`, `InMemoryStateStorage`, `StorageScope`), `ambient/` (`TileReport`, `TileReportRegistry`) |
 | `packages/rpc-core-ts` (`@aisuper/rpc-core`) | TypeScript | `src/reflection.ts` (TC39 decorator metadata, `TsSurfaceRegistry`, `TsRpcRouter`), `src/transports.ts` (`HttpRpcTransport`, `WebSocketRpcTransport`, `LocalRpcTransport`), `src/index.ts` |
+| `packages/android-calendar` | Android Kotlin source folder (no Gradle module) | `AndroidCalendar`: `CalendarContract` reads. AISuper `:shared` adds it as a source dir; FluentOS can do the same through its submodule |
 | `packages/applet-web-runtime` (`@aisuper/applet-web-runtime`) | React + TypeScript | `src/types.ts` (layout, confirmation modal, and `TileReport` TS mirrors), `src/layoutUtils.ts`, `src/WidgetRenderer.tsx`, `src/appletLoader.ts`, `src/index.ts` |
 
 ### `:shared`  *(Kotlin Multiplatform library)*
@@ -63,7 +64,7 @@ The **pure logic core** – no Compose, no platform UI, no server wiring. Uses `
 | `engine/` | `AppJSEngine` interface, `KeightJSEngine` / `QuickJS` engines, `createAppJSEngine()` expect/actual, `JsonBridgeConversion` |
 | `layout/` | Serializable widget model: `Widget` union, `LayoutRoot`, `StyleSheet`, `StyleRule`, `StyleTokens` |
 | `modal/` | Decoupled modal system: `ModalRequest`, `ConfirmationRequest`, `ModalHostState`, `DefaultModalHostState` (see [[modal-dialog-system|Modal Dialog System]]) |
-| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
+| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `calendar` (Android), `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
 | `storage/` | Re-exports/binds shared `StateStorage`, `ScopedStateStorage`, `PersistentStateStorage`, `CompositeStateStorage` from `packages/rpc-core` (see [[state-management-and-persistence|State Management and Persistence]]) |
 
 ### `:applet-provider`  *(Kotlin Multiplatform library)*
