@@ -34,7 +34,7 @@ class AppletApiTest {
         "main.js" to """
             function initialize() { setValue("out", "-"); }
             async function ask() {
-                var ok = await confirm({ title: "Delete?", message: "Sure?", confirmText: "Delete", cancelText: "Keep", isDestructive: true });
+                var ok = await confirm({ title: "Delete?", message: "Sure?", confirmText: "OK", cancelText: "Cancel", isDestructive: true });
                 setValue("out", ok === true ? "deleted" : ok === false ? "kept" : "odd");
             }""",
         "ask.js" to """async function initialize() { setValue("out", (await confirm("Start?")) ? "started" : "stopped"); }""",

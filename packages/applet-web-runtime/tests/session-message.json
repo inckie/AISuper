@@ -34,8 +34,8 @@
         "id": "dialog",
         "title": "Delete?",
         "message": "Sure?",
-        "confirmText": "Delete",
-        "cancelText": "Keep",
+        "confirmText": "OK",
+        "cancelText": "Cancel",
         "isDestructive": true
     }
 }

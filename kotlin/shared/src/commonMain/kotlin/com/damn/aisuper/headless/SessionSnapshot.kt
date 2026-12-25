@@ -36,8 +36,9 @@ data class ConfirmationModal(
     val id: String,
     val title: String,
     val message: String,
-    val confirmText: String = "OK",
-    val cancelText: String = "Cancel",
+    // No defaults: the server leaves out default values, and each client has its own words for missing labels.
+    val confirmText: String,
+    val cancelText: String,
     val isDestructive: Boolean = false
 )
 
