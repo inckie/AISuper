@@ -154,7 +154,7 @@ class AiAgentTest {
     }
 
     @Test
-    fun newAppletCanCommitAndBrokenManifestIsReported() {
+    fun brokenAppletIsReportedAndNotSaved() {
         val requests = run(
             isNew = true,
             replies = listOf(
@@ -167,13 +167,13 @@ class AiAgentTest {
         ) { agent, folder ->
             assertEquals(AiMessage(AiMessage.Role.ERROR, "HTTP 400: nope"), agent.messages.value.last())
             assertTrue("entryFeature" in File(folder, "applet.json").readText())
-            assertTrue(!File(folder, "files/main_script.js").exists())
-            assertEquals(0, agent.overlay.changeCount())
+            assertTrue(File(folder, "files/main_script.js").exists())
+            assertEquals(1, agent.overlay.changeCount())
         }
         val results = requests.last().toolResults()
         assertTrue("cannot load" in results[0], results[0])
         assertTrue("Errors" in results[2], results[2])
-        assertEquals("Committed 1 change(s)", results[3]) // tools survive a failed reload
+        assertTrue("not saved" in results[3], results[3]) // tools survive a failed reload
         assertNotNull(requests[0].toolNames().find { it == "action_send" })
     }
 }
