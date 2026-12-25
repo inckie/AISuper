@@ -22,6 +22,7 @@ import androidx.core.graphics.createBitmap
 object AndroidShortcutHelper {
     const val ACTION_LAUNCH_APPLET = "com.damn.aisuper.ACTION_LAUNCH_APPLET"
     const val EXTRA_APPLET_REF = "com.damn.aisuper.EXTRA_APPLET_REF"
+    const val EXTRA_FEATURE_ID = "featureId"
 
     private val palette = intArrayOf(
         Color.rgb(37, 99, 235),
@@ -68,6 +69,14 @@ object AndroidShortcutHelper {
         }
     }
 
+    fun launchIntent(context: Context, appletRef: String, featureId: String? = null): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = ACTION_LAUNCH_APPLET
+            putExtra(EXTRA_APPLET_REF, appletRef)
+            putExtra(EXTRA_FEATURE_ID, featureId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+
     private suspend fun buildShortcutInfo(
         context: Context,
         entry: AppletEntry,
@@ -76,16 +85,11 @@ object AndroidShortcutHelper {
     ): ShortcutInfoCompat {
         val shortcutId = "applet_${entry.id}_${persistentRef.hashCode().toUInt()}"
         val icon = createAppletIcon(context, entry, provider)
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            action = ACTION_LAUNCH_APPLET
-            putExtra(EXTRA_APPLET_REF, persistentRef)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
         return ShortcutInfoCompat.Builder(context, shortcutId)
             .setShortLabel(entry.name.take(25))
             .setLongLabel(entry.name.take(64))
             .setIcon(icon)
-            .setIntent(launchIntent)
+            .setIntent(launchIntent(context, persistentRef))
             .build()
     }
 

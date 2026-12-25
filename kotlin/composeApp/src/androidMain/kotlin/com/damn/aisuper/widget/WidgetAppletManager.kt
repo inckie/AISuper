@@ -1,6 +1,7 @@
 package com.damn.aisuper.widget
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.AppWidgetId
@@ -20,17 +21,20 @@ object WidgetAppletManager {
     private data class WidgetRuntime(
         val appletRef: String,
         val entryPath: String,
-        val applet: Applet
+        val applet: Applet,
+        val createdAtMs: Long = SystemClock.elapsedRealtime()
     )
 
     private val activeApplets = mutableMapOf<Int, WidgetRuntime>()
     private val mutex = Mutex()
 
+    /** Returns the widget's running applet, replacing one older than [maxAgeMs] so that it loads fresh data. */
     suspend fun getOrCreateApplet(
         context: Context,
         glanceId: GlanceId,
         appletRefJson: String,
-        featureId: String
+        featureId: String,
+        maxAgeMs: Long = Long.MAX_VALUE
     ): Applet? {
         val appWidgetId = (glanceId as? AppWidgetId)?.appWidgetId
             ?: throw IllegalArgumentException("Invalid GlanceId: $glanceId")
@@ -46,7 +50,9 @@ object WidgetAppletManager {
 
         val runtime = mutex.withLock {
             val existing = activeApplets[appWidgetId]
-            if (existing != null && existing.appletRef == appletRefJson) {
+            if (existing != null && existing.appletRef == appletRefJson &&
+                SystemClock.elapsedRealtime() - existing.createdAtMs < maxAgeMs
+            ) {
                 existing
             } else {
                 existing?.applet?.close()

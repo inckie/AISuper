@@ -49,6 +49,11 @@ Applets running as Android home screen widgets or host Live Tiles can provide de
   1. `widgetLayoutRoot` → renders the specialized Glance widget layout tree (`RenderWidget(...)`).
   2. `tileReport` → falls back to `RenderTileReport(...)`, rendering title/health badge, headline/subheadline, metrics, and interactive `FilledButton` actions wired to `WidgetActionCallback`.
   3. `layoutRoot` → falls back to the standard full feature layout.
+* **Android Widget Lifecycle:**
+  * Android updates a widget every 30 minutes. If its applet is older than 15 minutes it is restarted, so `initialize()` runs again and is the place to fetch fresh data. Values kept only in memory are lost; use persistent storage.
+  * Widget buttons run their action, then the widget is redrawn. Tapping anywhere else opens the feature in the app.
+  * In a `Row` or `Column`, every child with a `weight` gets an equal share, whatever the number. Buttons with a transparent `containerColor` render as plain text.
+  * While the app is closed, `geoGetCurrent()` usually finds no location. Save the last position in app mode and reuse it in widget mode.
 
 ## Modal Dialogs & Alerts
 

@@ -3,6 +3,8 @@
     <string name="lbl_tap_hold_to_configure">Tap + hold to configure</string>
     <string name="lbl_aisuper_widget">AISuper Widget</string>
     <string name="lbl_add_aisuper_widget">Add AISuper Widget</string>
+    <string name="lbl_widget_loading">Loading…</string>
+    <string name="lbl_widget_unavailable">Applet is unavailable. Tap + hold to choose another.</string>
     <string name="lbl_theme">Theme</string>
     <string name="lbl_choose_feature">Choose Feature</string>
 </resources>
