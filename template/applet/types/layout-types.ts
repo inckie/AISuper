@@ -30,15 +30,16 @@ export interface StyleRule {
 export interface StyleTokens {
   accentColor?: string | null;
   destructiveColor?: string | null;
-  values: Record<string, string>;
+  values?: Record<string, string>;
 }
 
+/** The Kotlin server leaves out the parts that are empty. */
 export interface StyleSheet {
   name?: string | null;
-  scheme: string;
-  tokens: StyleTokens;
-  defaults: Record<string, StyleRule>;
-  classes: Record<string, StyleRule>;
+  scheme?: string;
+  tokens?: StyleTokens;
+  defaults?: Record<string, StyleRule>;
+  classes?: Record<string, StyleRule>;
 }
 
 interface WidgetBase {
@@ -198,11 +199,12 @@ export interface ConfirmationModalRequest {
   isDestructive?: boolean;
 }
 
+/** The same message as SessionSnapshot.kt in kotlin/shared; tests/session-message.json is checked against both. */
 export interface HeadlessSessionSnapshot {
   sessionId: string;
   reason: string;
   featureId?: string;
-  values: Record<string, JsonValue>;
+  values?: Record<string, JsonValue>;
   layout?: LayoutRoot | null;
   styleSheet?: StyleSheet | null;
   framework?: string;

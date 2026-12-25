@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-11-08T02:31:36.017418+00:00'
 id: modal-dialog-system
-modified: '2026-12-25T23:07:01.113633+00:00'
+modified: '2026-12-25T23:25:01.802988+00:00'
 tags:
 - modal
 - dialog
@@ -131,7 +131,17 @@ async function onToggleProtection(objectId, targetState) {
 
 ---
 
-## 5. AI Harness / MCP Automation Tools
+## 5. Dialogs in Clients Outside the Process
+
+The Kotlin server and the C++ bridge put the open dialog in the `modal` field of `HeadlessSessionSnapshot`. No `modal` means that no dialog is open.
+
+- The client answers with the dialog's `id`: `POST /sessions/{id}/modal-response` with `{ "id": "modal_confirm_123456", "confirmed": true }`, or `aisuper_session_respond_modal` in C++.
+- An answer with another `id` changes nothing. The server refuses it with status 409, so a late click cannot answer the next dialog.
+- `POST /sessions` and `/action` answer as soon as a dialog opens, while the script still waits. The state after the answer arrives through `/events`.
+
+---
+
+## 6. AI Harness / MCP Automation Tools
 
 For headless testing and AI agent automation, the MCP server provides dedicated tools (see [[ai-harness-skill|AI Harness Skill]]):
 
@@ -140,6 +150,6 @@ For headless testing and AI agent automation, the MCP server provides dedicated 
 
 ---
 
-## 6. Reference Sample
+## 7. Reference Sample
 
 A full runnable sample demonstrating standard, destructive, and quick string confirmation dialogs is available in `.agents/sample-applets/widgets/` under the feature `confirmation` (`files/confirmation_layout.json` and `files/confirmation_script.js`).

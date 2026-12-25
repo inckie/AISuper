@@ -1,20 +1,18 @@
 package com.damn.aisuper.headless
 
 import com.damn.aisuper.runtime.Applet
-import com.damn.aisuper.runtime.Feature
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.selects.select
 
 class HeadlessSessionManager(
     private val appletFactory: (sessionId: String) -> Applet,
@@ -25,8 +23,15 @@ class HeadlessSessionManager(
     suspend fun create(manifestPath: String): HeadlessSession {
         val id = idFactory()
         val applet = appletFactory(id)
-        applet.loadApplet(manifestPath)
-        return HeadlessSession(id = id, applet = applet).also { sessions[id] = it }
+        val session = HeadlessSession(id = id, applet = applet)
+        try {
+            session.untilDoneOrDialog { applet.loadApplet(manifestPath) }
+        } catch (e: Throwable) {
+            session.close()
+            throw e
+        }
+        sessions[id] = session
+        return session
     }
 
     fun get(id: String?): HeadlessSession? = id?.let { sessions[it] }
@@ -45,7 +50,6 @@ class HeadlessSessionManager(
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class HeadlessSession(
     val id: String,
     val applet: Applet
@@ -55,30 +59,29 @@ class HeadlessSession(
     val events: Flow<HeadlessSessionSnapshot> = _events.asSharedFlow()
 
     init {
-        combine(
-            applet.currentFeature,
-            applet.currentFeature.flatMapLatest { feature -> feature?.values ?: emptyFlow() },
-            applet.currentFeature.flatMapLatest { feature -> feature?.layoutRoot ?: emptyFlow() },
-            applet.currentStyleSheet,
-            applet.currentFramework
-        ) { _, _, _, _, _ ->
-            snapshot("update")
-        }.onEach { payload ->
+        applet.sessionSnapshots(id).onEach { payload ->
             _events.emit(payload)
         }.launchIn(scope)
     }
 
-    fun snapshot(reason: String): HeadlessSessionSnapshot {
-        val feature: Feature? = applet.currentFeature.value
-        return HeadlessSessionSnapshot(
-            sessionId = id,
-            reason = reason,
-            featureId = feature?.id ?: "",
-            values = feature?.values?.value ?: emptyMap(),
-            layout = feature?.layoutRoot?.value,
-            styleSheet = applet.currentStyleSheet.value,
-            framework = applet.currentFramework.value
-        )
+    fun snapshot(reason: String): HeadlessSessionSnapshot = applet.sessionSnapshot(id, reason)
+
+    /**
+     * Runs [block], but returns early when a dialog opens. The script then waits for the client,
+     * and the client can only see the dialog in the answer to its request. [block] keeps running.
+     */
+    suspend fun untilDoneOrDialog(block: suspend () -> Unit) {
+        val before = applet.modalHost.activeModal.value?.id
+        val work = scope.async { block() }
+        val dialog = scope.async { applet.modalHost.activeModal.first { it != null && it.id != before } }
+        try {
+            select {
+                work.onAwait { }
+                dialog.onAwait { }
+            }
+        } finally {
+            dialog.cancel()
+        }
     }
 
     fun close() {

@@ -35,7 +35,6 @@ private:
     static std::string value_as_string(const nlohmann::json& v);
     static bool value_as_bool(const nlohmann::json& v, bool fallback);
     static float value_as_float(const nlohmann::json& v, float fallback);
-    static nlohmann::json parse_json_input(const std::string& input);
 
     CoreBridge& bridge_;
     ImageCache& images_;

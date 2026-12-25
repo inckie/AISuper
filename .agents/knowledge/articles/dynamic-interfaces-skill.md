@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:46.207559+00:00'
 id: dynamic-interfaces-skill
-modified: '2026-11-05T01:07:28.601393+00:00'
+modified: '2026-12-25T23:25:01.822336+00:00'
 tags:
 - skills
 - ui
@@ -167,12 +167,11 @@ When designing an interactive selector or control (e.g. Unit Switcher, Dark Mode
 }
 ```
 
-#### Script Handling (Safe State Pattern):
-Due to parameter type differences between Ktor MCP models and JSON schemas, do not pass action arguments to JS callbacks. Instead, read the state directly from the bound key:
+#### Script Handling:
+The callback gets the new value as its last argument, with the same type on every client: a string from a Dropdown, a boolean from a Switch, a number from a Slider. Fall back to the bound key for calls without arguments, such as `action_send` from a test:
 ```javascript
-function onUnitsChanged() {
-    // Read the value directly from the state value key
-    var newUnits = getValue("unit_selection") || "metric";
+function onUnitsChanged(newUnits) {
+    newUnits = newUnits || getValue("unit_selection") || "metric";
     updateUI(newUnits);
 }
 ```

@@ -3,7 +3,6 @@ import { Bug, Settings, FolderOpen, FileArchive, UploadCloud } from 'lucide-reac
 import { serverApi } from './api';
 import {
   parseColorOrNull,
-  parseJsonInput,
   useFocusRegistry,
   useFrameworkLabel,
   WidgetRenderer,
@@ -135,22 +134,22 @@ export default function App(): JSX.Element {
     }
   }
 
+  // The answers to these requests are not drawn. Every change also arrives as an event, in order,
+  // while an answer can be older than the last event and would undo it on the screen.
   async function onAction(action: string, args: JsonValue[]): Promise<void> {
     if (!sessionId || !action) return;
     try {
-      const next = await serverApi.sendAction(settings.baseUrl, sessionId, action, args);
-      setSnapshot(next);
+      await serverApi.sendAction(settings.baseUrl, sessionId, action, args);
       setStatus(`Action: ${action}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   }
 
-  async function onValueChange(id: string, value: string): Promise<void> {
+  async function onValueChange(id: string, value: JsonValue): Promise<void> {
     if (!sessionId) return;
     try {
-      const next = await serverApi.setValue(settings.baseUrl, sessionId, id, parseJsonInput(value));
-      setSnapshot(next);
+      await serverApi.setValue(settings.baseUrl, sessionId, id, value);
       setStatus(`Value: ${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -160,8 +159,7 @@ export default function App(): JSX.Element {
   async function onModuleCommand(moduleType: string, target: string, command: string, args: JsonValue[]): Promise<void> {
     if (!sessionId) return;
     try {
-      const next = await serverApi.moduleCommand(settings.baseUrl, sessionId, moduleType, target, command, args);
-      setSnapshot(next);
+      await serverApi.moduleCommand(settings.baseUrl, sessionId, moduleType, target, command, args);
       setStatus(`Module: ${moduleType}/${command}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -171,8 +169,7 @@ export default function App(): JSX.Element {
   async function handleModalResponse(id: string, confirmed: boolean): Promise<void> {
     if (!sessionId) return;
     try {
-      const next = await serverApi.respondModal(settings.baseUrl, sessionId, id, confirmed);
-      setSnapshot(next);
+      await serverApi.respondModal(settings.baseUrl, sessionId, id, confirmed);
       setStatus(confirmed ? 'Modal: Confirmed' : 'Modal: Cancelled');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

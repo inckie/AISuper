@@ -22,6 +22,6 @@
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "tests"]
 }
 

@@ -106,6 +106,7 @@ A Ktor/Netty JVM application that runs applets without any UI and exposes a REST
 
 - `POST /sessions` — create a session, load an applet.
 - `POST /sessions/{id}/action|value|module-command` — drive the applet.
+- `POST /sessions/{id}/modal-response` — answer the dialog in the snapshot's `modal`.
 - `GET /sessions/{id}/events` — SSE stream of `HeadlessSessionSnapshot` pushed on every state change.
 
 This enables any HTTP client (browser, mobile, CLI) to interact with an applet remotely.

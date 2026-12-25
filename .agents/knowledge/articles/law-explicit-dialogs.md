@@ -3,7 +3,7 @@ categories:
 - project-laws
 created: '2026-12-25T23:05:51.454167+00:00'
 id: law-explicit-dialogs
-modified: '2026-12-25T23:05:51.454196+00:00'
+modified: '2026-12-25T23:40:31.894162+00:00'
 tags:
 - laws
 - architecture
@@ -20,4 +20,4 @@ type: leaf
 
 **Scope.** Every runtime that can show an applet. [[modal-dialog-system]] describes how. The test harness may answer through `modal_respond`, see [[ai-harness-skill]]. It usually runs isolated and calls no real modules.
 
-**Check.** `tinyjs-app/src/backend/test_confirmation.js` covers the answers in TinyJS, but not the ways to dismiss a dialog, and `check.mjs` does not run it. The Kotlin server does not show dialogs yet, which is planned as AIS-24.
+**Check.** Gate, in part: `AppletApiTest` in `:server` covers the answers through the Kotlin server, and that an answer to another dialog changes nothing. `tinyjs-app/src/backend/test_confirmation.js` covers the answers in TinyJS, but `check.mjs` does not run it. That nothing else closes a dialog is caught only by review.

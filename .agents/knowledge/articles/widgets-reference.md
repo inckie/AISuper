@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-07-02T01:11:48.623005+00:00'
 id: widgets-reference
-modified: '2026-11-05T01:06:17.127285+00:00'
+modified: '2026-12-25T23:25:01.837261+00:00'
 tags:
 - widgets
 - ui
@@ -97,7 +97,7 @@ Renders a text label.
 ```
 
 ### TextField
-Text input field. Updates the state key corresponding to its `id` automatically as the user types.
+Text input field. Updates the state key corresponding to its `id` automatically as the user types. The value is always a string, exactly as typed: `"1.0"` and `"true"` stay text. Use `Number(getValue("amount"))` before you calculate with it.
 
 **Properties:**
 * `hint` (String): Placeholder text.
