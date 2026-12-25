@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-12-25T08:19:14.435718+00:00'
+modified: '2026-12-25T23:07:01.096825+00:00'
 tags:
 - architecture
 - overview
@@ -56,7 +56,7 @@ Reusable protocol, storage, ambient tile, and React web runtime libraries shared
 ### `:shared`  *(Kotlin Multiplatform library)*
 Targets: `android`, `iosArm64`, `iosSimulatorArm64`, `jvm`, `js`, `wasmJs`, `mingwX64`, `linuxX64`, `macosArm64` (`quickjsMain`, `composeAudioMain`, `desktopNativeMain`).
 
-The **pure logic core** – no Compose, no platform UI, no server wiring. Uses `packages/rpc-core` for `storage/`, `rpc/`, and `ambient/`. Contains:
+The **pure logic core** – no server wiring, and no UI, see [[law-thin-renderers]]. Uses `packages/rpc-core` for `storage/`, `rpc/`, and `ambient/`. Contains:
 
 | Sub-package | Contents |
 |---|---|

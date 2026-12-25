@@ -1,5 +1,9 @@
 # AISuper rules for agents
 
+## Read first
+
+The project laws: `.agents/knowledge/categories/project-laws.md`. They come before everything else here. If a task can only be done by breaking one, stop and report it.
+
 ## Before you finish
 
 Run `node check.mjs` from the root. It runs the JVM tests, the JavaScript tests, the type checks and the template drift check, and names what failed. It needs:
