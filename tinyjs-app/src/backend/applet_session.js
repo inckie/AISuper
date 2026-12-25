@@ -27,6 +27,8 @@
  * 3. **JS Module Caching (`getOrCreateJsModule(moduleDef)`)**:
  *    - Modules are instantiated once per applet and retained across feature changes.
  *    - Preserves module-level heap state (e.g. `currentUser`, auth tokens).
+ *
+ * It is the JavaScript core of [[law-core-contracts]], and holds the dialogs of [[law-explicit-dialogs]].
  */
 import { SyncRpcBuffer, SyncRpcHost } from './sync_rpc.js';
 import { StateStorage } from './storage.js';

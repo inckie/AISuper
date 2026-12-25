@@ -2,7 +2,7 @@
 categories: []
 created: '2026-06-20T05:03:43.480844+00:00'
 id: system-overview
-modified: '2026-11-14T03:01:56.512181+00:00'
+modified: '2026-12-25T23:07:01.161389+00:00'
 tags:
 - overview
 - philosophy
@@ -42,6 +42,9 @@ Overview of the core engineering foundations and execution environments powering
 - **[[state-management-and-persistence|State Management and Persistence]]**: Type-safe, scope-isolated dual-storage architecture (transient in-memory and persistent `KStorage` backends) across `APPLET`, `FEATURE`, `MODULE`, and `MODULE_GLOBAL` scopes.
 - **[[applet-lifecycle|Applet Lifecycle and Loading]]**: Technical details on how applets are packaged, distributed, verified, and dynamically loaded across platforms, including JVM Desktop and Lanterna TUI packaging.
 - **[[ai-applet-editing|Editing Applets with AI on Android]]**: The in-app AI chat: model providers and Settings, in-memory staging, commit and zip repack with backups, pack/unpack, and the side-by-side layout on tablets and foldables.
+
+### Project Laws
+- **[[project-laws|Project Laws]]**: The five principles that every change has to keep, the laws that follow from them, and how each is checked. Read them first.
 
 ### AI Developer Capabilities & Tooling
 - **[[skills|AI Developer Skills]]**: Index of specialized skills, developer workflows, and Model Context Protocol (MCP) tooling enabling AI agents to design, generate, debug, and test applets.

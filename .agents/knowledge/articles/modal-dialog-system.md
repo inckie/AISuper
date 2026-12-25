@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-11-08T02:31:36.017418+00:00'
 id: modal-dialog-system
-modified: '2026-11-08T02:31:36.017440+00:00'
+modified: '2026-12-25T23:07:01.113633+00:00'
 tags:
 - modal
 - dialog
@@ -26,7 +26,7 @@ The AISuper Modal Dialog System provides a decoupled, awaitable, and extensible 
 ### Core Architectural Goals:
 1. **Decoupled from Widget Renderers**: Modal presentations are **never** hardcoded into layout tree renderers (`Material3LayoutRenderer`, `RikkaLayoutRenderer`). They live in a standalone modal host layer.
 2. **Async / Awaitable**: JavaScript applet scripts can `await confirm(...)` seamlessly. The QuickJS coroutine suspends until the user interacts with the dialog.
-3. **Non-Cancellable Semantics**: Security-critical confirmations (such as arming or disarming physical alarm systems) cannot be dismissed accidentally by clicking outside the dialog or pressing the back key. The user must explicitly choose either the Confirm or Cancel action.
+3. **Non-Cancellable Semantics**: A dialog follows the law [[law-explicit-dialogs]].
 4. **Extensible Primitives**: Built on a sealed `ModalRequest` hierarchy, allowing easy addition of future primitives (`Alert`, `Prompt`, `BottomSheet`, `ActionSheet`).
 
 ```mermaid
