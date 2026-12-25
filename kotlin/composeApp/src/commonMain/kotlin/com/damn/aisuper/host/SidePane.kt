@@ -63,6 +63,10 @@ fun splitPanes(width: Int, height: Int, isWide: Boolean, folds: List<WindowFold>
 /**
  * Shows [side] next to [main] when [split] gives them room, and on top of it otherwise.
  * Both keep their state when the layout changes, because they never move in the composition.
+ *
+ * @wk-id side-pane-layout
+ * @wk-tags kotlin, compose, foldable, tablet
+ * @wk-categories ai-applet-editing
  */
 @Composable
 fun SidePaneLayout(

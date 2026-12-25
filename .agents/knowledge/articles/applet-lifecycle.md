@@ -38,7 +38,7 @@ When launched without a CLI/Intent target, AISuper scans the configured default 
 - **JVM Desktop**: Defaults to `~/.aisuper/applets` (configurable in **Settings**, persisted in `~/.aisuper/aisuper_host.properties`). Also supports **Browse Folder...**, **Browse .zip / .json...**, and drag-and-drop onto the window.
 - **Native Desktop (`cui-app`)**: Displays an interactive window with toolbar **Folder** and **.zip / .json** pickers plus OS drag-and-drop when launched without CLI arguments.
 - **Android**: Defaults to `App Storage / applets` (`/sdcard/Android/data/com.damn.aisuper.androidapp/files/applets`), or any user-selected directory in **Settings** (Android Storage Access Framework `OpenDocumentTree`). Also supports **Browse Folder...** and **Browse .zip...**.
-- **Running Status Bar**: While an applet is running, a top status bar provides **☰ Applets** (reopen picker while keeping the active applet alive), **↻** (reload), and on Android **+ Home** to pin a home screen shortcut.
+- **Running Status Bar**: While an applet is running, a top status bar provides **☰ Applets** (reopen picker while keeping the active applet alive), **↻** (reload), and on Android **AI** (chat that edits the applet) and **+ Home** to pin a home screen shortcut. See [[ai-applet-editing|Editing Applets with AI on Android]], which also covers creating, packing and unpacking applets.
 
 ## Loading Mechanisms
 

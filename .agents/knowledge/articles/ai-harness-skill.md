@@ -140,12 +140,12 @@ The Android harness wraps the applet folder in an `OverlayFs` (see [[src:interna
 
 ## 10. Android: built-in AI agent
 
-The **AI** button in the running applet's status bar (also **⋮ > Edit with AI** and **+ New** on the home screen) opens a chat with an in-app agent ([[src:internals/ai-agent]]). It calls any OpenAI-compatible provider (Google Gemini by default; providers, API keys and models are managed in **Settings**, opened from the applet list or the chat, stored encrypted) and uses the same harness tools in-process, so the MCP switch can stay off.
+The **AI** button in the running applet's status bar (also **⋮ > Edit with AI** and **+ New** on the home screen) opens a chat with an in-app agent ([[src:internals/ai-agent]]). It calls any OpenAI-compatible provider (Google Gemini by default; providers, API keys and models are managed in **Settings**, opened from the applet list or the chat, stored encrypted) and uses the same harness tools in-process, so the MCP switch can stay off. The user-facing behavior (staging, saving, pack/unpack, Settings, side by side) is described in [[ai-applet-editing|Editing Applets with AI on Android]].
 
 - Edits go to the same in-memory overlay as section 9. The user saves them with **Commit** (folder) or **Repack zip**, or drops them with **Discard**; leaving the applet with unsaved changes asks first.
 - Zip applets work too, through [[src:internals/zip-fs]]: a commit repacks the archive once and first stores the old one under `applet_backups/` in app storage (last 10 per applet, **⋮ > Restore backup**).
-- **+ New** writes a starter folder applet. Only for applets created in the current session can the agent commit by itself, call `action_send` and read `values_get`; for existing applets it never sees live values or storage, because they may hold private data.
-- JSON edits that do not parse, or that nest scrollables, are rejected before they reach the overlay.
+- **+ New** writes a starter folder applet. Only for applets created in the current session can the agent commit by itself (only after a clean `applet_reload`), call `action_send` and read `values_get`; for existing applets it never sees live values or storage, because they may hold private data.
+- JSON edits that do not parse or load (manifest, layout, stylesheet), that nest scrollables, or that push siblings out of a `Row` with an unweighted `fillMaxWidth`, are rejected with the reason before they reach the overlay.
 - To save requests (free tiers allow few per day), the core reference goes into the system prompt and the files named in `applet.json` into the first message; other files are only listed. More articles and the widgets sample are available through `docs_read`; `:androidApp` bundles them as assets.
 - **⋮ > Pack to zip / Unpack to folder** converts an applet in the applets directory ([[src:internals/applet-packaging]]).
 
