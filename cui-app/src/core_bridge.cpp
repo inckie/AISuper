@@ -120,8 +120,9 @@ bool CoreBridge::load_library(const std::string& explicit_path) {
     return true;
 }
 
-void CoreBridge::set_native_window(void* native_hwnd) {
-    native_window_.store(native_hwnd);
+void CoreBridge::set_wake_callback(std::function<void()> cb) {
+    std::lock_guard<std::mutex> lock(wake_mutex_);
+    wake_cb_ = std::move(cb);
 }
 
 bool CoreBridge::start_session(AppletLoader* loader) {
@@ -219,12 +220,14 @@ std::string CoreBridge::last_error() const {
 }
 
 void CoreBridge::wake_ui() {
-#ifdef _WIN32
-    void* hwnd = native_window_.load();
-    if (hwnd) {
-        PostMessageW(reinterpret_cast<HWND>(hwnd), WM_NULL, 0, 0);
+    std::function<void()> cb;
+    {
+        std::lock_guard<std::mutex> lock(wake_mutex_);
+        cb = wake_cb_;
     }
-#endif
+    if (cb) {
+        cb();
+    }
 }
 
 void CoreBridge::on_snapshot_trampoline(void* user_data, const char* json_utf8) noexcept {

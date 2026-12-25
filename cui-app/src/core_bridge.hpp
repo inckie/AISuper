@@ -23,7 +23,7 @@ public:
     bool is_loaded() const { return lib_handle_ != nullptr; }
     const std::string& load_error() const { return load_error_; }
 
-    void set_native_window(void* native_hwnd);
+    void set_wake_callback(std::function<void()> cb);
 
     bool start_session(AppletLoader* loader);
     void destroy_session();
@@ -65,7 +65,8 @@ private:
 
     aisuper_session_t session_ = nullptr;
     AppletLoader* loader_ = nullptr;
-    std::atomic<void*> native_window_{nullptr};
+    mutable std::mutex wake_mutex_;
+    std::function<void()> wake_cb_;
 
     mutable std::mutex mutex_;
     std::condition_variable cv_;

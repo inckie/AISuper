@@ -15,7 +15,7 @@ set(CUI_IMAGE_ALL_FORMATS ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
     cui
     GIT_REPOSITORY https://github.com/yappologistic/CUI.git
-    GIT_TAG v1.5.0
+    GIT_TAG v1.6.0
     GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(cui)

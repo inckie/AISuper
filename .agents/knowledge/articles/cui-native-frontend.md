@@ -4,7 +4,7 @@ categories:
 - system-overview
 created: '2026-11-26T08:06:07.173270+00:00'
 id: cui-native-frontend
-modified: '2026-11-26T17:56:50.486174+00:00'
+modified: '2026-12-25T08:19:10.290647+00:00'
 tags:
 - cui
 - cpp
@@ -23,7 +23,7 @@ type: leaf
 
 ## 1. Overview & Motivation
 
-The **CUI + Kotlin/Native Desktop Frontend** provides a lightweight, zero-JVM desktop runtime for AISuper by pairing a thin C++20 native UI shell (`cui-app/`) built on [yappologistic/CUI (`v1.5.0`)](https://github.com/yappologistic/CUI) with AISuper's existing `:shared` Kotlin Multiplatform core compiled to a native shared library (`:native-bridge`).
+The **CUI + Kotlin/Native Desktop Frontend** provides a lightweight, zero-JVM desktop runtime for AISuper by pairing a thin C++20 native UI shell (`cui-app/`) built on [yappologistic/CUI (`v1.6.0`)](https://github.com/yappologistic/CUI) with AISuper's existing `:shared` Kotlin Multiplatform core compiled to a native shared library (`:native-bridge`).
 
 Instead of re-implementing JS engine sandboxing, storage scoping, layout models, HTTP cookies, or module bindings in C++, `cui-app/` runs the exact `:shared` `HeadlessSession` logic in-process across a minimal C ABI (`include/aisuper_core.h`).
 
@@ -36,7 +36,7 @@ Instead of re-implementing JS engine sandboxing, storage scoping, layout models,
 
 ```mermaid
 graph TD
-    App["cui-app (C++20 + CUI v1.5.0)"] -->|"LoadLibraryW / dlopen (aisuper_core.h)"| Bridge["NativeBridge (:native-bridge DLL/.so/.dylib)"]
+    App["cui-app (C++20 + CUI v1.6.0)"] -->|"LoadLibraryW / dlopen (aisuper_core.h)"| Bridge["NativeBridge (:native-bridge DLL/.so/.dylib)"]
     App --> Loader["AppletLoader (Folder, applet.json, .zip via miniz)"]
     App --> Styles["StyleResolver (StyleSheet + Light/Dark Palette)"]
     App --> Img["ImageCache (WinHTTP/Disk/Applet + stb_image + LunaSVG v3.5.0)"]
@@ -81,12 +81,12 @@ To eliminate torn intermediate snapshots when switching features, `feature.value
 
 | Component | Files | Responsibility |
 |---|---|---|
-| **Core Bridge** | `src/core_bridge.{hpp,cpp}` | Dynamic library loading, C callback marshaling, thread-safe snapshot queue, `wake_ui()` integration |
+| **Core Bridge** | `src/core_bridge.{hpp,cpp}` | Dynamic library loading, C callback marshaling, thread-safe snapshot queue, cross-platform `cui_app_wake(app)` wake callback (`wake_ui()`) |
 | **Applet Loader** | `src/applet_loader.{hpp,cpp}` | Resolves folder applets, direct `applet.json`, and `.zip` archives (`miniz 3.0.2`), handling `files/` prefixes |
-| **Style Resolver** | `src/style_resolver.{hpp,cpp}` | Maps AISuper `StyleSheet` rules, classes, and hex/semantic colors onto CUI themes and widget options |
+| **Style Resolver** | `src/style_resolver.{hpp,cpp}` | Maps AISuper `StyleSheet` rules, classes, and hex/semantic colors onto CUI themes; applies `accentColor`, `destructiveColor`, and contrasting foreground tokens every frame so theme transitions never overwrite them |
 | **Image & SVG Cache** | `src/image_cache.{hpp,cpp}`, `src/stb_mem.c` | Fetches local/HTTP/data-URI images; rasterizes SVGs with **LunaSVG (`v3.5.0`)** + stylesheet `svg { color: ... }` injection for `currentColor`, scaled cleanly to `target_max_dim` |
-| **Widget Renderer** | `src/widget_renderer.{hpp,cpp}` | Renders widget trees; copies transient UI strings (`placeholder`, dialog descriptions) via `cui_frame_strdup`; computes Fit (`contain`) dimensions inside centered/aligned wrapper boxes |
-| **Desktop Host** | `src/main.cpp` | Toolbar pickers (`Folder`, `.zip / .json`), OS drag-and-drop, persistent confirmation dialogs (`ModalDialogSystem`), and live JSON Snapshot Inspector |
+| **Widget Renderer** | `src/widget_renderer.{hpp,cpp}` | Renders widget trees; copies transient UI strings (`placeholder`, dialog descriptions) via `cui_frame_strdup`; applies per-button `containerColor` (solid & transparent ghost), `textColor`, and `cornerRadius` via `ScopedButtonTheme`; computes Fit (`contain`) dimensions inside centered/aligned wrapper boxes |
+| **Desktop Host** | `src/main.cpp` | Toolbar pickers (`Folder`, `.zip / .json`), OS drag-and-drop, persistent confirmation dialogs (`ModalDialogSystem`), Windows Unicode/symbol fallback fonts (`segoeui.ttf` + `seguisym.ttf`), and live JSON Snapshot Inspector |
 | **Smoke Test** | `tests/smoke_test.cpp` | Headless CUI software-renderer verification (DLL load, menu render, modal round-trip, LunaSVG `dynamic_svg` + `currentColor`, Fit aspect ratio check) |
 
 ### 4.1. Image Fit (`contain`) Sizing

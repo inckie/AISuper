@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-06-20T04:51:16.720690+00:00'
 id: architecture
-modified: '2026-11-26T08:06:10.206015+00:00'
+modified: '2026-12-25T08:19:12.375844+00:00'
 tags:
 - architecture
 - system-design
@@ -24,7 +24,7 @@ This category covers the high-level design, module structure, and data flow of t
 The master architectural blueprint for the Kotlin Multiplatform (KMP) stack. Documents the Gradle module structure (`:shared`, `:composeApp`, `:native-bridge`, `:server`, etc.), data flow paths for native and web, platform backends, security model, and core components.
 
 ### [[cui-native-frontend|CUI + Kotlin/Native Desktop Frontend]]
-A zero-JVM C++20 desktop frontend built on CUI (`v1.5.0`) and LunaSVG (`v3.5.0`), loading `:shared` in-process from `:native-bridge` (`aisuper_core.dll`) across a 7-function flat C ABI.
+A zero-JVM C++20 desktop frontend built on CUI (`v1.6.0`) and LunaSVG (`v3.5.0`), loading `:shared` in-process from `:native-bridge` (`aisuper_core.dll`) across a 7-function flat C ABI.
 
 ### [[state-management-and-persistence|State Management and Persistence]]
 Documents the type-safe, scope-isolated dual-storage system (`APPLET`, `FEATURE`, `MODULE`, `MODULE_GLOBAL`) across transient in-memory and platform-specific persistent `KStorage` backends.

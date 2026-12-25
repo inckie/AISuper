@@ -121,7 +121,7 @@ A Vite + React + TypeScript browser app that connects to `:server`:
 
 ## Native C++ Desktop Frontend (`:native-bridge` + `cui-app/`)
 
-A lightweight, zero-JVM desktop frontend written in C++20 with [CUI (`v1.5.0`)](https://github.com/yappologistic/CUI) and `LunaSVG`, backed in-process by `:shared` compiled via Kotlin/Native:
+A lightweight, zero-JVM desktop frontend written in C++20 with [CUI (`v1.6.0`)](https://github.com/yappologistic/CUI) and `LunaSVG`, backed in-process by `:shared` compiled via Kotlin/Native:
 
 - **`:native-bridge`** — compiles `:shared` (`desktopNativeMain`, QuickJS + Keight) into a shared library (`aisuper_core.dll` / `.so` / `.dylib`) exposing a 7-function flat `@CName` C ABI. Release builds strip COFF symbol tables automatically (~9.3 MB DLL).
 - **`cui-app/`** — native C++20 desktop shell (~1.1 MB executable) supporting `.zip` archives (`miniz`), directory/`applet.json` loading, drag-and-drop, Fit (`contain`) image & SVG rendering (`LunaSVG` with `currentColor`), non-cancellable modal confirmations, and a live JSON Snapshot Inspector.

@@ -346,7 +346,7 @@ int main(int argc, char** argv) {
     cui_app* app = cui_app_create(&desc);
     if (!app) return 1;
 
-    state.bridge.set_native_window(cui_app_native_window(app));
+    state.bridge.set_wake_callback([app]() { cui_app_wake(app); });
 
     while (cui_app_frame(app)) {
         cui_ctx* ui = cui_app_ui(app);
@@ -354,7 +354,7 @@ int main(int argc, char** argv) {
     }
 
     state.images.clear(cui_app_ui(app));
-    state.bridge.set_native_window(nullptr);
+    state.bridge.set_wake_callback({});
     state.bridge.destroy_session();
     cui_app_destroy(app);
     return 0;

@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-12-18T05:49:06.095897+00:00'
+modified: '2026-12-25T08:19:14.435718+00:00'
 tags:
 - architecture
 - overview
@@ -102,8 +102,8 @@ Targets: `mingwX64`, `linuxX64`, `macosArm64` (`sharedLib` with `baseName = "ais
 
 Compiles `:shared` (`desktopNativeMain`) with both QuickJS and Keight JS engines into `aisuper_core.dll` / `.so` / `.dylib` and exports 7 flat `@CName` C functions (`aisuper_session_create`, `load_applet`, `send_action`, `set_value`, `module_command`, `respond_modal`, `destroy`) with atomic `flatMapLatest` state snapshots and modal callbacks.
 
-### `cui-app/`  *(C++20 + CUI v1.5.0 Desktop Frontend)*
-Thin native C++20 desktop shell (~1.1 MB executable) built with CMake/Ninja and CUI (`v1.5.0`), `nlohmann/json`, `miniz`, and `LunaSVG`. Dynamically loads `aisuper_core` via `LoadLibraryW` / `dlopen`, loads directory / `applet.json` / `.zip` / dropped applets, renders widgets with aspect-ratio-preserving Fit images & SVGs (`currentColor`), and hosts persistent modal confirmation dialogs. See [[cui-native-frontend|CUI + Kotlin/Native Desktop Frontend]].
+### `cui-app/`  *(C++20 + CUI v1.6.0 Desktop Frontend)*
+Thin native C++20 desktop shell (~1.1 MB executable) built with CMake/Ninja and CUI (`v1.6.0`), `nlohmann/json`, `miniz`, and `LunaSVG`. Dynamically loads `aisuper_core` via `LoadLibraryW` / `dlopen`, loads directory / `applet.json` / `.zip` / dropped applets, renders widgets with aspect-ratio-preserving Fit images & SVGs (`currentColor`), and hosts persistent modal confirmation dialogs. See [[cui-native-frontend|CUI + Kotlin/Native Desktop Frontend]].
 
 ### `:androidApp`  *(Android application shell)*
 Thin Android app module that depends on `:composeApp`. Provides `AndroidManifest.xml`, signing, and packaging.
@@ -179,7 +179,7 @@ UI event (Compose click / React button / Glance WidgetActionCallback)
 * **Android**: QuickJS (Keight), `SharedPreferences` (`KStorage`), Compose + Glance (`AISuperWidget` with specialized widget layouts & `TileReport` cards), SAF/ZIP applet loading & pinned/dynamic shortcuts
 * **iOS**: QuickJS (Keight), `UserDefaults` (`KStorage`), Compose Multiplatform
 * **Desktop/JVM**: QuickJS (Keight), file-based properties (`KStorage`), Compose for Desktop / Lanterna TUI, directory/ZIP/drag-and-drop applet loading
-* **Desktop Native (CUI + Kotlin/Native)**: `:native-bridge` (`aisuper_core` DLL/so/dylib) + `cui-app/` (C++20 + CUI v1.5.0 + LunaSVG), QuickJS + Keight, Ktor WinHttp/Curl, file-backed `PersistentStateStorage`, stub audio player
+* **Desktop Native (CUI + Kotlin/Native)**: `:native-bridge` (`aisuper_core` DLL/so/dylib) + `cui-app/` (C++20 + CUI v1.6.0 + LunaSVG), QuickJS + Keight, Ktor WinHttp/Curl, file-backed `PersistentStateStorage`, stub audio player
 * **Web / Browser (Compose)**: Native browser JS, `LocalStorage` (`KStorage`), Compose for Web canvas
 * **Web / Browser (React)**: No Kotlin; `client-react/` (`@aisuper/applet-web-runtime` + `@aisuper/rpc-core`) connects to `:server` via REST/SSE with server-side storage
 

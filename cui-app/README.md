@@ -1,6 +1,6 @@
 # AISuper Native C++ Frontend (`cui-app`)
 
-A lightweight, zero-JVM desktop frontend for AISuper written in C++20 on top of [yappologistic/CUI (`v1.5.0`)](https://github.com/yappologistic/CUI). Rather than re-implementing applet execution in another runtime, `cui-app` dynamically loads AISuper's existing `:shared` Kotlin Multiplatform core compiled via Kotlin/Native (`:native-bridge`) into a native shared library (`aisuper_core.dll` / `.so` / `.dylib`).
+A lightweight, zero-JVM desktop frontend for AISuper written in C++20 on top of [yappologistic/CUI (`v1.6.0`)](https://github.com/yappologistic/CUI). Rather than re-implementing applet execution in another runtime, `cui-app` dynamically loads AISuper's existing `:shared` Kotlin Multiplatform core compiled via Kotlin/Native (`:native-bridge`) into a native shared library (`aisuper_core.dll` / `.so` / `.dylib`).
 
 ## Architecture Overview
 
@@ -35,7 +35,7 @@ kotlin/native-bridge (:native-bridge -> aisuper_core.dll, ~9.3 MB stripped)
 
 1. **Java JDK** (e.g., Android Studio JBR) and Gradle wrapper in `kotlin/` to build `:native-bridge`.
 2. **CMake (>= 3.20)**, **Ninja**, and a **C++20 compiler** (Visual Studio MSVC x64 `vcvars64.bat` on Windows; GCC/Clang on Linux/macOS).
-3. Network access on first CMake configure so `FetchContent` can pull `CUI v1.5.0`, `nlohmann/json v3.11.3`, `miniz 3.0.2`, and `lunasvg v3.5.0`.
+3. Network access on first CMake configure so `FetchContent` can pull `CUI v1.6.0`, `nlohmann/json v3.11.3`, `miniz 3.0.2`, and `lunasvg v3.5.0`.
 
 ## Build Instructions
 
