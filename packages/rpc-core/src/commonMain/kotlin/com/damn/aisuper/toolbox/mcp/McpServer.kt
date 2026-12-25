@@ -16,7 +16,6 @@ import com.damn.aisuper.rpc.RpcResult
 import com.damn.aisuper.rpc.RpcRouter
 import com.damn.aisuper.rpc.RpcScope
 import com.damn.aisuper.rpc.Surfaces
-import com.damn.aisuper.toolbox.ParameterType
 
 /**
  * Thin, transport-agnostic Model Context Protocol (MCP) JSON-RPC 2.0 adapter.
@@ -149,21 +148,7 @@ class McpServer(
         val requiredList = mutableListOf<String>()
         val properties = buildJsonObject {
             method.parameters.forEach { param ->
-                put(param.name, buildJsonObject {
-                    put("type", param.type.schemaType)
-                    put("description", param.description)
-                    param.enumValues?.takeIf { it.isNotEmpty() }?.let { values ->
-                        put("enum", buildJsonArray {
-                            values.forEach { add(JsonPrimitive(it)) }
-                        })
-                    }
-                    if (param.type == ParameterType.ARRAY) {
-                        val itemType = (param.itemsType ?: ParameterType.STRING).schemaType
-                        put("items", buildJsonObject {
-                            put("type", itemType)
-                        })
-                    }
-                })
+                put(param.name, param.toJsonSchema())
                 if (param.required) {
                     requiredList.add(param.name)
                 }

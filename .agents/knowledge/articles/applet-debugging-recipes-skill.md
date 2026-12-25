@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:51:03.365744+00:00'
 id: applet-debugging-recipes-skill
-modified: '2026-12-14T05:10:24.474837+00:00'
+modified: '2026-12-25T23:29:31.635961+00:00'
 tags:
 - skills
 - debugging
@@ -35,8 +35,8 @@ If you're unsure why an applet is not rendering correctly (e.g., you see a blank
 
 ## 3. Storage Scopes and Types
 When using `storage_get` and `storage_set`, be mindful of the `scope` parameter and the `persistent` flag.
-**Hint:** The Kotlin implementation matches the `scope` string (case-insensitively) against `StorageScope` entries (`applet`, `feature`, `module`, `module.global`).
-Use the `persistent: true` parameter for `appletPersistentStorage`. Otherwise, it defaults to `appletTransientStorage` (in-memory).
+**Hint:** The scopes are `applet`, `feature`, `module` and `module.global`. Any other text is an error, and nothing is written. The module scopes also need `module`, the name of the module.
+The tools read and write the values of the running feature. Pass `persistent: true` for what the script saves with `persistentStoragePut`. Without it the tools use memory, like `storagePut`.
 
 **Recipe for inspecting saved data:**
 To verify that your applet is successfully saving data, call `storage_get` with:

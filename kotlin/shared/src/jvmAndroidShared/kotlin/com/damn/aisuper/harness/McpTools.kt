@@ -5,6 +5,7 @@ import com.damn.aisuper.rpc.RpcParam
 import com.damn.aisuper.rpc.RpcService
 import com.damn.aisuper.rpc.SurfaceKind
 import com.damn.aisuper.runtime.Applet
+import com.damn.aisuper.storage.StateStorage
 import com.damn.aisuper.storage.StorageScope
 import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.LogEntry
@@ -101,27 +102,30 @@ class HarnessSurface(
 
     @RpcMethod(name = "storage_get", description = "Gets a value from storage", readOnly = true)
     suspend fun storageGet(
-        @RpcParam(name = "scope", description = "Storage scope (applet, feature, module, module.global)") scope: String,
+        @RpcParam(name = "scope", description = "Storage scope", enumValues = ["applet", "feature", "module", "module.global"]) scope: String,
         @RpcParam(name = "key", description = "Storage key") key: String,
-        @RpcParam(name = "persistent", description = "Whether to use persistent storage", required = false) persistent: Boolean? = null
+        @RpcParam(name = "persistent", description = "true: storage that survives a restart (persistentStorageGet in scripts); false or left out: memory (storageGet)", required = false) persistent: Boolean? = null,
+        @RpcParam(name = "module", description = "Module name, for the scopes module and module.global", required = false) module: String? = null
     ): JsonElement {
-        val resolvedScope = resolveStorageScope(scope)
-        val usePersistent = persistent ?: scope.contains("persistent", ignoreCase = true)
-        val storage = if (usePersistent) applet.appletPersistentStorage else applet.appletTransientStorage
-        return storage.getObject(resolvedScope, key) ?: JsonPrimitive("null")
+        val storage = scriptStorage(persistent, module)
+        val storageScope = StorageScope.fromKey(scope)!! // enumValues are checked before the call
+        // Text that a script saved with storagePut is often not JSON
+        return storage.getObject(storageScope, key) ?: JsonPrimitive(storage.getString(storageScope, key) ?: "null")
     }
 
     @RpcMethod(name = "storage_set", description = "Sets a value in storage")
     suspend fun storageSet(
-        @RpcParam(name = "scope", description = "Storage scope (applet, feature, module, module.global)") scope: String,
+        @RpcParam(name = "scope", description = "Storage scope", enumValues = ["applet", "feature", "module", "module.global"]) scope: String,
         @RpcParam(name = "key", description = "Storage key") key: String,
         @RpcParam(name = "value", description = "Value to set", required = false) value: JsonElement? = null,
-        @RpcParam(name = "persistent", description = "Whether to use persistent storage", required = false) persistent: Boolean? = null
+        @RpcParam(name = "persistent", description = "true: storage that survives a restart (persistentStorageGet in scripts); false or left out: memory (storageGet)", required = false) persistent: Boolean? = null,
+        @RpcParam(name = "module", description = "Module name, for the scopes module and module.global", required = false) module: String? = null
     ): String {
-        val resolvedScope = resolveStorageScope(scope)
-        val usePersistent = persistent ?: scope.contains("persistent", ignoreCase = true)
-        val storage = if (usePersistent) applet.appletPersistentStorage else applet.appletTransientStorage
-        storage.putObject(resolvedScope, key, value ?: JsonNull)
+        val storage = scriptStorage(persistent, module)
+        val storageScope = StorageScope.fromKey(scope)!!
+        // The same as storagePut for text and storagePutObject for the rest
+        if (value is JsonPrimitive && value.isString) storage.putString(storageScope, key, value.content)
+        else storage.putObject(storageScope, key, value ?: JsonNull)
         return "Value set"
     }
 
@@ -363,11 +367,9 @@ class HarnessSurface(
         }
     }
 
-    private fun resolveStorageScope(scopeStr: String): StorageScope {
-        return StorageScope.entries.find { it.name.equals(scopeStr, ignoreCase = true) }
-            ?: StorageScope.entries.find { it.key.equals(scopeStr, ignoreCase = true) }
-            ?: StorageScope.Applet
-    }
+    /** The storage that the running feature, or one of its modules, sees. */
+    private fun scriptStorage(persistent: Boolean?, module: String?): StateStorage =
+        (applet.currentFeature.value ?: throw IllegalStateException("No feature is running")).storage(persistent == true, module)
 
     private fun filterLogs(tagFilter: String?): List<LogEntry> {
         val all = logBuffer.entries

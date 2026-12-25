@@ -21,8 +21,12 @@ declare function unsubscribeValue(subscriptionId: number): void;
 declare function setLayout(layoutPath: string): Promise<void>;
 
 // Navigation
+interface NamedItem {
+    id: string;
+    name: string;
+}
 declare function launchFeature(featureId: string): Promise<void>;
-declare function getFeatures(): string[];
+declare function getFeatures(): NamedItem[];
 
 // Modal / Dialog Management
 interface ConfirmationOptions {
@@ -38,12 +42,14 @@ declare function showConfirmation(options: ConfirmationOptions | string, title?:
 declare function confirmation(options: ConfirmationOptions | string, title?: string, confirmText?: string, cancelText?: string, isDestructive?: boolean): Promise<boolean>;
 
 // UI Theme/Framework Management
-declare function getAvailableThemes(): string[];
+declare function getAvailableThemes(): NamedItem[];
 declare function getCurrentTheme(): string;
-declare function setCurrentTheme(themeId: string): Promise<void>;
-declare function getAvailableFrameworks(): string[];
+/** False when there is no such theme. */
+declare function setCurrentTheme(themeId: string): Promise<boolean>;
+declare function getAvailableFrameworks(): NamedItem[];
 declare function getCurrentFramework(): string;
-declare function setCurrentFramework(frameworkId: string): Promise<void>;
+/** False when there is no such framework. */
+declare function setCurrentFramework(frameworkId: string): Promise<boolean>;
 
 // Storage API
 type StorageScope = "applet" | "feature" | "module" | "module.global";

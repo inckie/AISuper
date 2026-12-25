@@ -71,6 +71,18 @@ data class ParamDescriptor(
         itemsType = itemsType
     )
 
+    /** How MCP describes this parameter in the `inputSchema` of a tool. */
+    fun toJsonSchema(): JsonObject = buildJsonObject {
+        put("type", type.schemaType)
+        put("description", description)
+        enumValues?.takeIf { it.isNotEmpty() }?.let { values ->
+            put("enum", buildJsonArray { values.forEach { add(JsonPrimitive(it)) } })
+        }
+        if (type == ParameterType.ARRAY) {
+            put("items", buildJsonObject { put("type", (itemsType ?: ParameterType.STRING).schemaType) })
+        }
+    }
+
     fun toJson(): JsonObject = buildJsonObject {
         put("name", name)
         put("type", type.schemaType)
