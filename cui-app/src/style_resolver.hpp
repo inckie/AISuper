@@ -5,6 +5,26 @@
 
 #include <optional>
 #include <string>
+#include <type_traits>
+
+// Reads a field that a script or applet wrote. Unlike json::value(), it does not throw when the type is wrong.
+template <typename T>
+T field(const nlohmann::json& object, const char* key, T fallback) {
+    if (!object.is_object()) return fallback;
+    auto it = object.find(key);
+    if (it == object.end()) return fallback;
+    if constexpr (std::is_same_v<T, bool>) {
+        return it->is_boolean() ? it->template get<bool>() : fallback;
+    } else if constexpr (std::is_arithmetic_v<T>) {
+        return it->is_number() ? it->template get<T>() : fallback;
+    } else {
+        return it->is_string() ? it->template get<T>() : fallback;
+    }
+}
+
+inline std::string field(const nlohmann::json& object, const char* key, const char* fallback) {
+    return field<std::string>(object, key, fallback);
+}
 
 struct ResolvedStyle {
     std::optional<cui_color> text_color;

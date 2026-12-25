@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-14T05:10:22.104706+00:00'
+modified: '2026-12-25T23:14:55.217709+00:00'
 tags:
 - skills
 - mcp
@@ -76,6 +76,8 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 5. **Debug**: Use `values_get` to see the current state of UI-bound variables.
 6. **Interact**: Use `action_send` to simulate button clicks or trigger logic if the UI is not yet ready, or `input_tap` / `input_drag` / `input_scroll` to drive the real UI, checking with `screenshot_take`.
 7. **Android only**: when happy, `fs_status` to review, then `fs_commit` to persist, or `fs_discard` to throw the changes away.
+
+`file_write` and `file_edit` refuse a `.json` file that does not parse, or that the app cannot show, such as a layout with an unknown widget type. The error starts with `<path> was not changed:` and names the place, and the file stays as it was. Fix the JSON and send it again.
 
 ## 4. Applet Structure Template
 

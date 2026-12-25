@@ -3,7 +3,7 @@ categories:
 - project-laws
 created: '2026-12-25T23:05:51.438838+00:00'
 id: law-unknown-data
-modified: '2026-12-25T23:05:51.438889+00:00'
+modified: '2026-12-25T23:40:13.185216+00:00'
 tags:
 - laws
 - architecture
@@ -20,4 +20,4 @@ type: leaf
 
 **Scope.** Layouts, styles, dynamic widgets and tile reports, in every core and renderer. Tools that write applet files do the opposite: they refuse the mistake, because the author can still fix it.
 
-**Check.** None yet, and layouts do not follow the law yet. Both are planned as AIS-18.
+**Check.** Gate, in part: `LayoutParsingTest` covers layouts and dynamic widgets in the Kotlin core, and `TileReportRegistryTest` covers tile reports. The C++ smoke test draws widgets with odd field values, but `check.mjs` does not run it. Styles and the web renderer are caught only by review.

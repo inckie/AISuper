@@ -372,6 +372,8 @@ private fun renderWidget(
             panel
         }
 
+        is UnknownWidget -> Label("")
+
         is TableRowWidget -> {
             val panel = Panel(LinearLayout(Direction.HORIZONTAL))
             widget.children.forEach {

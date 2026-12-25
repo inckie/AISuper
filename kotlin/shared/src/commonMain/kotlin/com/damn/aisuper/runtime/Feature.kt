@@ -5,7 +5,7 @@ import com.damn.aisuper.ambient.TileReportRegistry
 import com.damn.aisuper.ambient.TileReports
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.LayoutRoot
-import com.damn.aisuper.layout.parseLayout
+import com.damn.aisuper.layout.parseLayoutLogged
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleHost
 import com.damn.aisuper.modules.buildFeatureModuleFactories
@@ -172,7 +172,7 @@ class Feature(
                     try {
                         val bytes = resourceLoader.readBytes(actualPath)
                         val jsonString = bytes.decodeToString()
-                        _layoutRoot.value = parseLayout(jsonString)
+                        _layoutRoot.value = parseLayoutLogged(jsonString, actualPath)
                     } catch (e: Exception) {
                         Logger.e("Runtime", "Layout") { "failed to load layout $actualPath: ${e.message}" }
                     }
@@ -188,7 +188,7 @@ class Feature(
             }
             if (!specializedPath.isNullOrBlank()) {
                 val bytes = resourceLoader.readBytes(specializedPath)
-                val parsedWidgetLayout = parseLayout(bytes.decodeToString())
+                val parsedWidgetLayout = parseLayoutLogged(bytes.decodeToString(), specializedPath)
                 _widgetLayoutRoot.value = parsedWidgetLayout
                 _layoutRoot.value = parsedWidgetLayout
             } else {
@@ -196,7 +196,7 @@ class Feature(
                 if (initialLayoutPath.isNotEmpty()) {
                     val bytes = resourceLoader.readBytes(initialLayoutPath)
                     val jsonString = bytes.decodeToString()
-                    _layoutRoot.value = parseLayout(jsonString)
+                    _layoutRoot.value = parseLayoutLogged(jsonString, initialLayoutPath)
                 }
             }
 
@@ -327,14 +327,14 @@ class Feature(
             val parsed = when (raw) {
                 is JsonObject -> {
                     val wrapped = if ("layout" in raw) raw else buildJsonObject { put("layout", raw) }
-                    parseLayout(wrapped.toString())
+                    parseLayoutLogged(wrapped.toString(), "widget layout")
                 }
                 else -> {
                     val keyOrPath = raw.jsonPrimitiveContentOrNull()?.trim().orEmpty()
                     if (keyOrPath.isEmpty()) return
                     val actualPath = definition.layouts?.get(keyOrPath) ?: keyOrPath
                     val bytes = resourceLoader.readBytes(actualPath)
-                    parseLayout(bytes.decodeToString())
+                    parseLayoutLogged(bytes.decodeToString(), actualPath)
                 }
             }
             _widgetLayoutRoot.value = parsed
@@ -368,7 +368,7 @@ class Feature(
             _tileReport.value = published
             published.widgetLayout?.let { layoutObj ->
                 val wrapped = if ("layout" in layoutObj) layoutObj else buildJsonObject { put("layout", layoutObj) }
-                val parsed = parseLayout(wrapped.toString())
+                val parsed = parseLayoutLogged(wrapped.toString(), "tile report widgetLayout")
                 _widgetLayoutRoot.value = parsed
                 if (presentationMode == FeaturePresentationMode.WIDGET) {
                     _layoutRoot.value = parsed

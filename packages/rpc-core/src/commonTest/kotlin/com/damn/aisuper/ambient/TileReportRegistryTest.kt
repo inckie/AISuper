@@ -87,4 +87,18 @@ class TileReportRegistryTest {
             events
         )
     }
+
+    @Test
+    fun oddWordsFallBackToTheDefaultsAndKeepTheReport() {
+        fun read(health: String, size: String) = json.decodeFromString<TileReport>(
+            """{"surfaceId":"s","title":"t","health":$health,"sizeHint":$size,"front":{"headline":"h"}}"""
+        ).let { it.health to it.sizeHint }
+
+        assertEquals(TileHealth.HEALTHY to TileSizeHint.WIDE, read("\"healthy\"", "\" Wide \""))
+        for (odd in listOf("\"DEGRADED\"", "null", "3", "{}", "[1]")) {
+            assertEquals(TileHealth.IDLE to TileSizeHint.MEDIUM, read(odd, odd))
+        }
+        val written = Json.encodeToString(TileReport("s", "t", health = TileHealth.ERROR, sizeHint = TileSizeHint.SMALL, front = TileFace("h")))
+        assertTrue("\"health\":\"ERROR\",\"sizeHint\":\"SMALL\"" in written, written)
+    }
 }

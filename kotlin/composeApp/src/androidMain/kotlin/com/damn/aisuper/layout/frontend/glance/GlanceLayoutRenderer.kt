@@ -51,6 +51,7 @@ import com.damn.aisuper.layout.StyleSheet
 import com.damn.aisuper.layout.SwitchWidget
 import com.damn.aisuper.layout.TextFieldWidget
 import com.damn.aisuper.layout.TextWidget
+import com.damn.aisuper.layout.UnknownWidget
 import com.damn.aisuper.layout.Widget
 import com.damn.aisuper.layout.booleanOrNull
 import com.damn.aisuper.layout.floatOrNull
@@ -165,6 +166,8 @@ fun RenderWidget(
                 }
             }
         }
+
+        is UnknownWidget -> Unit
 
         is TableRowWidget -> {
             Row(modifier = modifier.then(widget.glanceLayoutModifier()).then(style.toGlanceModifier())) {

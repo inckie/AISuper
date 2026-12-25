@@ -84,7 +84,7 @@ fun TableLayout(
                 val rowCells = grid[r]
                 for (c in 0 until numCols) {
                     val cell = rowCells.getOrNull(c)
-                    if (cell != null) {
+                    if (cell != null && cell !is UnknownWidget) { // every cell must emit exactly one element
                         renderCell(cell, rowModifier)
                     } else {
                         Spacer(rowModifier)

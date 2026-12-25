@@ -94,6 +94,37 @@ int main(int argc, char** argv) {
     }
     std::cout << "[SMOKE] Rendered 3 offscreen CUI frames successfully." << std::endl;
 
+    // Scripts can send any JSON as dynamic widgets: no field value may stop the app
+    auto draw = [&](const nlohmann::json& s) {
+        cui_set_viewport(ui, static_cast<float>(W), static_cast<float>(H), 1.0f);
+        cui_begin_frame(ui, 1.0f / 60.0f);
+        renderer.render_root(ui, s);
+        cui_end_frame(ui);
+    };
+    const std::vector<nlohmann::json> odd = {nullptr, 42, 2.5, true, "x", nlohmann::json::object(), nlohmann::json::array({nullptr, 7})};
+    for (const char* type : {"Column", "Row", "Text", "TextField", "Button", "Image", "AudioPlayer", "Dropdown", "Switch",
+                             "Spinner", "Progress", "Slider", "Table", "TableRow", "Chart"}) {
+        for (const char* key : {"type", "id", "fillMaxWidth", "fillMaxSize", "weight", "classes", "visibilityId", "children", "rows",
+                                "columns", "dynamicChildrenId", "dynamicRowsId", "isScrollable", "scrollDirection", "text", "align",
+                                "noBreak", "maxLines", "hint", "singleLine", "password", "imeAction", "icon", "action", "actionArgs",
+                                "url", "data", "height", "player", "title", "options", "optionsValueId", "checked", "progress",
+                                "progressId", "indeterminate", "value", "min", "max", "step"}) {
+            for (const auto& value : odd) {
+                nlohmann::json widget = {{"type", type}, {"id", "odd"}};
+                widget[key] = value;
+                nlohmann::json s = snap;
+                s["layout"]["layout"] = {{"type", "Column"}, {"dynamicChildrenId", "oddWidgets"}};
+                s["values"]["oddWidgets"] = nlohmann::json::array({widget, value});
+                try {
+                    draw(s);
+                } catch (const std::exception& e) {
+                    return fail("Drawing " + widget.dump() + " threw: " + e.what());
+                }
+            }
+        }
+    }
+    std::cout << "[SMOKE] Odd field values are drawn without an exception." << std::endl;
+
     // Navigate to confirmation feature and test non-cancellable modal roundtrip
     uint64_t before_nav = seq;
     bridge.send_action("launch:confirmation", "[]");

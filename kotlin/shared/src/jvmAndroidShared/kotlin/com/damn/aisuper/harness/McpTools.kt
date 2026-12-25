@@ -178,6 +178,10 @@ class HarnessSurface(
         @RpcParam(name = "path", description = "File path") path: String,
         @RpcParam(name = "content", description = "File content") content: String
     ): String {
+        if (path.endsWith(".json")) {
+            val isManifest = AppletFs.normalize(path) == AppletFs.normalize(server.entryPath)
+            appletJsonProblem(content, isManifest)?.let { throw IllegalArgumentException("$path was not changed: $it") }
+        }
         server.fs.write(path, content.encodeToByteArray())
         return "File written"
     }

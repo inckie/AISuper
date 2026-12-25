@@ -5,6 +5,7 @@ import com.damn.aisuper.harness.AppletPackaging
 import com.damn.aisuper.harness.DirFs
 import com.damn.aisuper.harness.McpServer
 import com.damn.aisuper.harness.OverlayFs
+import com.damn.aisuper.harness.appletJsonProblem
 import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.Logger
@@ -117,12 +118,43 @@ class AiAgentTest {
         val full = """{"type":"Button","text":"A","fillMaxWidth":true}"""
         val weighted = """{"type":"Button","text":"B","weight":1}"""
         val plain = """{"type":"Text","text":"C"}"""
-        assertTrue("invisible" in AiAgent.jsonProblem(row(full, plain)).orEmpty())
-        assertTrue("invisible" in AiAgent.jsonProblem(row(weighted, full)).orEmpty())
-        for (fine in listOf(row(full), row(plain, full), row(weighted, weighted, plain))) assertNull(AiAgent.jsonProblem(fine))
-        assertTrue("cannot load" in AiAgent.jsonProblem("""{"layout":{"type":"Nope"}}""").orEmpty())
+        assertTrue("invisible" in appletJsonProblem(row(full, plain)).orEmpty())
+        assertTrue("invisible" in appletJsonProblem(row(weighted, full)).orEmpty())
+        for (fine in listOf(row(full), row(plain, full), row(weighted, weighted, plain))) assertNull(appletJsonProblem(fine))
+        assertTrue("cannot load" in appletJsonProblem("""{"layout":{"type":"Nope"}}""").orEmpty())
         for (file in File("../../.agents/sample-applets").walk().filter { it.extension == "json" })
-            assertNull(AiAgent.jsonProblem(file.readText(), file.name == "applet.json"), file.path)
+            assertNull(appletJsonProblem(file.readText(), file.name == "applet.json"), file.path)
+    }
+
+    /** External agents call the tools without [AiAgent], and must hear about the same mistakes. */
+    @Test
+    fun mcpToolsRefuseLayoutsThePlatformCannotShow() {
+        val dir = createTempDirectory().toFile()
+        try {
+            val folder = File(dir, AppletPackaging(DirFs(dir)).create("Test"))
+            val fs = DirFs(folder)
+            val server = McpServer(Applet({ createAppJSEngine("test") }, OverlayFs(fs)), logBuffer = LogBufferSink(), fs = fs)
+            fun write(path: String, content: String) = runCatching {
+                runBlocking {
+                    server.handleCallTool(JsonObject(mapOf(
+                        "name" to JsonPrimitive("file_write"),
+                        "arguments" to JsonObject(mapOf("path" to JsonPrimitive(path), "content" to JsonPrimitive(content)))
+                    )))
+                }
+            }.exceptionOrNull()?.message
+            val layout = File(folder, "files/main_layout.json")
+            val before = layout.readText()
+            for (bad in listOf("""{"type":"Nope"}""", """{"type":"Column","children":[{"type":"Text","text":42}]}""")) {
+                val content = """{"layout":$bad}"""
+                val error = write("files/main_layout.json", content).orEmpty()
+                assertTrue(appletJsonProblem(content)!! in error, error)
+                assertEquals(before, layout.readText())
+            }
+            assertNull(write("files/notes.txt", "{not json"))
+            assertEquals("{not json", File(folder, "files/notes.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

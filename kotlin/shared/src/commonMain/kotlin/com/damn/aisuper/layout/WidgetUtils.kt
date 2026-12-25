@@ -12,28 +12,6 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private val sharedJsonParser = Json { ignoreUnknownKeys = true }
 
-fun parseWidgets(jsonString: String): List<Widget> {
-    return try {
-        sharedJsonParser.decodeFromString<List<Widget>>(jsonString)
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
-
-fun parseWidgetsFromJsonArray(array: JsonArray): List<Widget> {
-    return try {
-        array.mapNotNull { element ->
-            try {
-                sharedJsonParser.decodeFromJsonElement(Widget.serializer(), element)
-            } catch (_: Exception) {
-                null
-            }
-        }
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
-
 private fun parseDropdownOptionsFromJsonArray(array: JsonArray): List<DropdownOption> =
     array.mapNotNull { element ->
         when (element) {
@@ -51,18 +29,6 @@ private fun parseDropdownOptionsFromJsonArray(array: JsonArray): List<DropdownOp
             else -> null
         }
     }
-
-fun resolveDynamicWidgets(value: JsonElement?): List<Widget> {
-    if (value == null) return emptyList()
-    return when (value) {
-        is JsonArray -> parseWidgetsFromJsonArray(value)
-        is JsonPrimitive -> {
-            val str = value.contentOrNull
-            if (!str.isNullOrBlank()) parseWidgets(str) else emptyList()
-        }
-        else -> emptyList()
-    }
-}
 
 fun resolveDropdownOptions(widget: DropdownWidget, values: Map<String, JsonElement>): List<DropdownOption> {
     val optionsFromValues = widget.optionsValueId
@@ -149,6 +115,7 @@ fun Widget.typeKey(): String = when (this) {
     is SliderWidget -> "Slider"
     is TableWidget -> "Table"
     is TableRowWidget -> "TableRow"
+    is UnknownWidget -> "Unknown"
 }
 
 fun resolveStyleRule(widget: Widget, styleSheet: StyleSheet?): StyleRule {
