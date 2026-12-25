@@ -3,6 +3,7 @@ package com.damn.aisuper.widget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +54,7 @@ import com.damn.aisuper.layout.ImageWidget
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.StyleSheet
 import com.damn.aisuper.layout.Widget
+import com.damn.aisuper.layout.frontend.glance.LocalWidgetTapAction
 import com.damn.aisuper.layout.frontend.glance.RenderWidget
 import com.damn.aisuper.layout.parseColorOrNull
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
@@ -179,48 +181,51 @@ class AISuperWidget : GlanceAppWidget() {
                 tileReport?.accentColor ?: styleSheet?.classes?.get("screen")?.backgroundColor
             ) ?: Color(0xFF121212.toInt())
 
-            Column(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(ColorProvider(screenBg))
-                    .padding(4.dp)
-                    .clickable(actionStartActivity(AndroidShortcutHelper.launchIntent(context, appletRef, featureId)))
-            ) {
-                when {
-                    widgetLayoutRoot != null -> {
-                        RenderWidget(
-                            widget = widgetLayoutRoot!!.layout,
-                            values = valuesMap,
-                            styleSheet = styleSheet,
-                            modifier = GlanceModifier.fillMaxSize()
-                        )
-                    }
-                    tileReport != null -> {
-                        RenderTileReport(
-                            report = tileReport!!,
-                            modifier = GlanceModifier.fillMaxSize()
-                        )
-                    }
-                    layoutRoot != null -> {
-                        RenderWidget(
-                            widget = layoutRoot!!.layout,
-                            values = valuesMap,
-                            styleSheet = styleSheet,
-                            modifier = GlanceModifier.fillMaxSize()
-                        )
-                    }
-                    else -> {
-                        Column(
-                            modifier = GlanceModifier.fillMaxSize(),
-                            verticalAlignment = Alignment.Vertical.CenterVertically,
-                            horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                        ) {
-                            Text(
-                                context.getString(
-                                    if (loadFailed) R.string.lbl_widget_unavailable else R.string.lbl_widget_loading
-                                ),
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp)
+            val openFeature = actionStartActivity(AndroidShortcutHelper.launchIntent(context, appletRef, featureId))
+            CompositionLocalProvider(LocalWidgetTapAction provides openFeature) {
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .background(ColorProvider(screenBg))
+                        .padding(4.dp)
+                        .clickable(openFeature)
+                ) {
+                    when {
+                        widgetLayoutRoot != null -> {
+                            RenderWidget(
+                                widget = widgetLayoutRoot!!.layout,
+                                values = valuesMap,
+                                styleSheet = styleSheet,
+                                modifier = GlanceModifier.fillMaxSize()
                             )
+                        }
+                        tileReport != null -> {
+                            RenderTileReport(
+                                report = tileReport!!,
+                                modifier = GlanceModifier.fillMaxSize()
+                            )
+                        }
+                        layoutRoot != null -> {
+                            RenderWidget(
+                                widget = layoutRoot!!.layout,
+                                values = valuesMap,
+                                styleSheet = styleSheet,
+                                modifier = GlanceModifier.fillMaxSize()
+                            )
+                        }
+                        else -> {
+                            Column(
+                                modifier = GlanceModifier.fillMaxSize(),
+                                verticalAlignment = Alignment.Vertical.CenterVertically,
+                                horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+                            ) {
+                                Text(
+                                    context.getString(
+                                        if (loadFailed) R.string.lbl_widget_unavailable else R.string.lbl_widget_loading
+                                    ),
+                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp)
+                                )
+                            }
                         }
                     }
                 }

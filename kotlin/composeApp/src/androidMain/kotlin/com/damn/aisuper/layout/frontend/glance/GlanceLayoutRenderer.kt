@@ -1,6 +1,7 @@
 package com.damn.aisuper.layout.frontend.glance
 
 import android.annotation.SuppressLint
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.glance.ButtonDefaults
@@ -8,6 +9,7 @@ import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.LocalContext
+import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.ImageProvider
@@ -18,6 +20,7 @@ import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
@@ -67,6 +70,9 @@ private val DEFAULT_TEXT_COLOR  = Color.White
 private val DEFAULT_BG_COLOR    = Color.Transparent
 private val DEFAULT_BTN_COLOR   = Color(0xFF3D5AFE.toInt())
 
+/** What tapping the widget does. Lists swallow taps meant for the widget behind them, so their items repeat it. */
+val LocalWidgetTapAction = staticCompositionLocalOf<Action?> { null }
+
 /**
  * Glance-based layout renderer. Mirrors the Material3/Rikka RenderWidget pattern
  * but uses Glance composables so it can be used inside GlanceAppWidget.
@@ -101,9 +107,13 @@ fun RenderWidget(
                 .then(widget.glanceLayoutModifier())
                 .then(style.toGlanceModifier())
             if (widget.isScrollable) {
+                val onTap = LocalWidgetTapAction.current
                 LazyColumn(modifier = colMod) {
                     items(allChildren) { child ->
-                        RenderWidget(child, values, styleSheet)
+                        val itemModifier = GlanceModifier.fillMaxWidth()
+                        Box(modifier = if (onTap != null) itemModifier.clickable(onTap) else itemModifier) {
+                            RenderWidget(child, values, styleSheet)
+                        }
                     }
                 }
             } else {
