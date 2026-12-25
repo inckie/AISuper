@@ -150,7 +150,7 @@ private fun Intro(provider: AiProvider?, onOpenSettings: () -> Unit) {
             style = MaterialTheme.typography.titleSmall
         )
         Text(
-            "Changes run right away but stay in memory until you save them. The files the AI reads and the applet's logs " +
+            "Changes run right away but stay in memory until you save them. The applet's files and logs " +
                 "are sent to the provider; free tiers may use them for training.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

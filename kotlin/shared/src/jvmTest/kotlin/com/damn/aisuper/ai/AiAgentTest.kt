@@ -53,6 +53,7 @@ class AiAgentTest {
         val logs = LogBufferSink().also { Logger.addSink(it) }
         try {
             val folder = File(dir, AppletPackaging(DirFs(dir)).create("Test"))
+            File(folder, "files/private.json").writeText("do-not-send") // not part of the manifest
             val overlay = OverlayFs(DirFs(folder))
             val applet = Applet({ createAppJSEngine("test") }, overlay)
             val agent = AiAgent(McpServer(applet, logBuffer = logs, fs = overlay), overlay, logs, isNew, listOf("doc.md")) { "docs" }
@@ -98,6 +99,9 @@ class AiAgentTest {
             assertTrue("New applet" in File(folder, "files/main_script.js").readText()) // disk untouched
         }
         assertTrue("sig-1" in requests[2].toString())
+        val firstUserMessage = requests[0]["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue("=== files/main_script.js ===" in firstUserMessage && "private.json" in firstUserMessage)
+        assertTrue("do-not-send" !in requests.last().toString())
         val results = requests.last().toolResults()
         assertTrue("nope" in results[1], results[1])
         assertTrue("was not changed" in results[2], results[2])
@@ -105,6 +109,34 @@ class AiAgentTest {
         assertTrue("unknown tool" in results[5], results[5])
         assertTrue(requests[0].toolNames().none { it in setOf("fs_commit", "values_get", "storage_get", "adb_shell_input") })
         assertTrue("docs_read" in requests[0].toolNames())
+    }
+
+    @Test
+    fun batchedStepsAreSavedWhenDone() {
+        val batch = """{"choices":[{"message":{"role":"assistant","tool_calls":[""" + listOf(
+            "file_write" to """{"path":"files/main_script.js","content":"function initialize() {}"}""",
+            "applet_reload" to "{}"
+        ).joinToString(",") { (name, args) ->
+            """{"id":"$name","type":"function","function":{"name":"$name","arguments":${JsonPrimitive(args)}}}"""
+        } + "]}}]}"
+        val requests = run(true, listOf(
+            HttpStatusCode.OK to batch,
+            HttpStatusCode.OK to """{"choices":[{"message":{"role":"assistant","content":"Done"}}]}"""
+        )) { agent, folder ->
+            assertEquals("function initialize() {}", File(folder, "files/main_script.js").readText())
+            assertEquals(0, agent.overlay.changeCount())
+        }
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun dailyLimitIsNotRetried() {
+        val body = """[{"error":{"message":"You exceeded your current quota. limit: 20, model: m, description: Generate content requests per day limit exceeded","details":[{"retryDelay":"22573s"}]}}]"""
+        val requests = run(false, listOf(HttpStatusCode.TooManyRequests to body)) { agent, _ ->
+            val text = agent.messages.value.last().text
+            assertTrue(text.startsWith("Daily limit for m reached (20 requests). It resets around "), text)
+        }
+        assertEquals(1, requests.size)
     }
 
     @Test

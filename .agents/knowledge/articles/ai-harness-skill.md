@@ -146,7 +146,7 @@ The **AI** button in the running applet's status bar (also **⋮ > Edit with AI*
 - Zip applets work too, through [[src:internals/zip-fs]]: a commit repacks the archive once and first stores the old one under `applet_backups/` in app storage (last 10 per applet, **⋮ > Restore backup**).
 - **+ New** writes a starter folder applet. Only for applets created in the current session can the agent commit by itself, call `action_send` and read `values_get`; for existing applets it never sees live values or storage, because they may hold private data.
 - JSON edits that do not parse, or that nest scrollables, are rejected before they reach the overlay.
-- The agent reads these knowledge base articles and the widgets sample through `docs_read`; `:androidApp` bundles them as assets.
+- To save requests (free tiers allow few per day), the core reference goes into the system prompt and the files named in `applet.json` into the first message; other files are only listed. More articles and the widgets sample are available through `docs_read`; `:androidApp` bundles them as assets.
 - **⋮ > Pack to zip / Unpack to folder** converts an applet in the applets directory ([[src:internals/applet-packaging]]).
 
 **Gotchas:**
