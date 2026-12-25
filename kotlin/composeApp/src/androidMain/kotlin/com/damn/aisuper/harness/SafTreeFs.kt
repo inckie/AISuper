@@ -68,4 +68,10 @@ class SafTreeFs(
 
     override fun delete(path: String): Boolean =
         find(path)?.takeIf { !it.isDir }?.let { DocumentsContract.deleteDocument(context.contentResolver, uri(it)) } ?: false
+
+    override fun deleteDir(dir: String) {
+        require(AppletFs.normalize(dir).isNotEmpty()) { "Refusing to delete the root folder" }
+        val doc = find(dir)?.takeIf { it.isDir } ?: return
+        check(DocumentsContract.deleteDocument(context.contentResolver, uri(doc))) { "Unable to delete $dir" }
+    }
 }

@@ -1,6 +1,8 @@
 package com.damn.aisuper.harness
 
 import com.damn.aisuper.runtime.AppletResourceLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 
 /**
@@ -16,8 +18,9 @@ class OverlayFs(private val base: AppletFs) : AppletFs, AppletResourceLoader {
     /** path -> new bytes, or null when deleted. */
     private val changes = LinkedHashMap<String, ByteArray?>()
 
-    override suspend fun readBytes(path: String): ByteArray =
+    override suspend fun readBytes(path: String): ByteArray = withContext(Dispatchers.IO) {
         read(path) ?: throw FileNotFoundException("Applet resource not found: $path")
+    }
 
     @Synchronized
     override fun read(path: String): ByteArray? {
@@ -56,6 +59,9 @@ class OverlayFs(private val base: AppletFs) : AppletFs, AppletResourceLoader {
         return entries.values.toList()
     }
 
+    @Synchronized
+    fun changeCount(): Int = changes.size
+
     /** path -> "added" | "modified" | "deleted". */
     @Synchronized
     fun status(): Map<String, String> = changes.mapValues { (path, bytes) ->
@@ -70,10 +76,22 @@ class OverlayFs(private val base: AppletFs) : AppletFs, AppletResourceLoader {
     @Synchronized
     fun commit(): Int {
         val count = changes.size
-        changes.forEach { (path, bytes) -> if (bytes == null) base.delete(path) else base.write(path, bytes) }
+        base.applyChanges(changes)
         changes.clear()
         return count
     }
+
+    /** Drops the pending change to [path], or puts back an earlier [change] captured with [pending]. */
+    @Synchronized
+    fun restore(path: String, change: Pair<Boolean, ByteArray?>) {
+        val p = AppletFs.normalize(path)
+        if (change.first) changes[p] = change.second else changes.remove(p)
+    }
+
+    /** Whether [path] has a pending change, and its bytes. */
+    @Synchronized
+    fun pending(path: String): Pair<Boolean, ByteArray?> =
+        AppletFs.normalize(path).let { (it in changes) to changes[it] }
 
     @Synchronized
     fun discard(): Int = changes.size.also { changes.clear() }

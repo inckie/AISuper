@@ -66,7 +66,9 @@ class McpServer(
     private val port: Int = 8081,
     private val logBuffer: LogBufferSink,
     /** Applet files exposed to `file_*` tools; an [OverlayFs] enables `fs_status`/`fs_commit`/`fs_discard`. */
-    val fs: AppletFs
+    val fs: AppletFs,
+    /** Manifest path that `applet_reload` loads. */
+    val entryPath: String = "applet.json"
 ) {
     private var windowFocusHandler: (() -> Unit)? = null
     private var windowResizeHandler: ((Int, Int) -> Unit)? = null
@@ -180,9 +182,16 @@ class McpServer(
 
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
 
-    fun stop() {
+    /** True while the HTTP endpoint is up; the tools also work in-process without it (see [handleCallTool]). */
+    val isRunning: Boolean get() = engine != null
+
+    fun stopHttp() {
         engine?.stop(100, 500)
         engine = null
+    }
+
+    fun stop() {
+        stopHttp()
         scope.cancel()
     }
 
@@ -366,7 +375,7 @@ class McpServer(
         }
     }
 
-    private fun handleListTools(): JsonElement {
+    fun handleListTools(): JsonObject {
         val methods = harnessSurface.descriptor().methods.filter { it.exposeInMcp }
         return buildJsonObject {
             put("tools", buildJsonArray {
@@ -394,7 +403,7 @@ class McpServer(
         }
     }
 
-    private suspend fun handleCallTool(params: JsonObject): JsonElement {
+    suspend fun handleCallTool(params: JsonObject): JsonObject {
         val name = params["name"]?.jsonPrimitive?.content
             ?: throw IllegalArgumentException("Missing tool name")
         val args = params["arguments"] as? JsonObject ?: JsonObject(emptyMap())

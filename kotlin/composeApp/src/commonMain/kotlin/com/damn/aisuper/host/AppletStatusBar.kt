@@ -28,6 +28,7 @@ fun AppletStatusBar(
     onOpenPicker: () -> Unit,
     onReload: () -> Unit,
     onPinShortcut: () -> Unit,
+    onOpenAi: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -68,6 +69,15 @@ fun AppletStatusBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+
+                if (onOpenAi != null) {
+                    TextButton(
+                        onClick = onOpenAi,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(text = "AI", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
 
                 TextButton(
                     onClick = onReload,

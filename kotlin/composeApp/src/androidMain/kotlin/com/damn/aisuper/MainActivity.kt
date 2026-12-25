@@ -8,6 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -16,33 +21,57 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.damn.aisuper.ai.AiAgent
+import com.damn.aisuper.ai.AiChatScreen
+import com.damn.aisuper.ai.AiMessage
+import com.damn.aisuper.ai.AiProvider
+import com.damn.aisuper.ai.AiProviderSettings
+import com.damn.aisuper.ai.AiSettings
+import com.damn.aisuper.ai.AiSettingsStore
 import com.damn.aisuper.applet.AndroidAppletScanner
 import com.damn.aisuper.applet.AndroidShortcutHelper
 import com.damn.aisuper.applet.AppletEntry
 import com.damn.aisuper.applet.AppletProvider
+import com.damn.aisuper.applet.AppletSourceKind
 import com.damn.aisuper.applet.ResolvedApplet
 import com.damn.aisuper.applet.decodeAndroidAppletRef
 import com.damn.aisuper.harness.AndroidMcpHost
+import com.damn.aisuper.harness.AndroidZipStorage
+import com.damn.aisuper.harness.AppletPackaging
 import com.damn.aisuper.host.ActiveAppletSession
 import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
     private var activeSession by mutableStateOf<ActiveAppletSession?>(null)
-    private val mcpHost by lazy { AndroidMcpHost(applicationContext, activity = { this }) }
+    private val mcpHost by lazy { AndroidMcpHost(applicationContext, activity = { this }, zipStorage = zipStorage) }
     private var showPicker by mutableStateOf(true)
+    private val zipStorage by lazy { AndroidZipStorage(applicationContext) }
+    private val aiSettingsStore by lazy { AiSettingsStore(applicationContext) }
+    private var agent by mutableStateOf<AiAgent?>(null)
+    private var agentJob: Job? = null
+    private var showAi by mutableStateOf(false)
+    private var showSettings by mutableStateOf(false)
+    private val aiSettings by lazy { mutableStateOf(aiSettingsStore.load()) }
+    private var saveAiSettingsJob: Job? = null
+    private var askRepack by mutableStateOf(false)
+    /** What to do once the user decided about uncommitted changes. */
+    private var pendingLeave by mutableStateOf<(() -> Unit)?>(null)
     private var sessionCounter by mutableLongStateOf(0L)
     private var hostState by mutableStateOf(
         AppletHostState(
             canSelectDefaultDirectory = true,
             canPickExternalFolder = true,
             canPickExternalFile = true,
-            canPinHomeScreenShortcut = false
+            canPinHomeScreenShortcut = false,
+            canEditApplets = true
         )
     )
 
@@ -97,7 +126,9 @@ class MainActivity : ComponentActivity() {
             refreshDirectoryScan()
         }
 
-        override fun openApplet(entry: AppletEntry) {
+        override fun openApplet(entry: AppletEntry) = open(entry)
+
+        private fun open(entry: AppletEntry, then: () -> Unit = {}) {
             lifecycleScope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
@@ -105,7 +136,7 @@ class MainActivity : ComponentActivity() {
                         AndroidAppletScanner.resolveRef(this@MainActivity, ref)
                     }
                 }.onSuccess { resolved ->
-                    launchResolvedApplet(resolved)
+                    launchResolvedApplet(resolved, then = then)
                 }.onFailure { err ->
                     hostState = hostState.copy(
                         scanError = "Failed to open '${entry.name}': ${err.message}"
@@ -149,6 +180,52 @@ class MainActivity : ComponentActivity() {
         override fun setMcpEnabled(enabled: Boolean) {
             mcpHost.setEnabled(enabled)
             refreshMcpState()
+        }
+
+        override fun editWithAi(entry: AppletEntry?) {
+            if (entry == null || entry.sourceRef == activeSession?.entry?.sourceRef) openAi() else open(entry) { openAi() }
+        }
+
+        override fun createAppletWithAi(name: String) = editFiles("create the applet") {
+            val folder = AppletPackaging(AndroidAppletScanner.appletsRoot(this@MainActivity)).create(name)
+            val entry = AndroidAppletScanner.scanDefaultDirectory(this@MainActivity).first { it.displayPath == folder }
+            val resolved = AndroidAppletScanner.resolveRef(this@MainActivity, decodeAndroidAppletRef(entry.sourceRef));
+            { launchResolvedApplet(resolved) { openAi(isNew = true) } }
+        }
+
+        override fun togglePacked(entry: AppletEntry) = editFiles("convert '${entry.name}'", entry) {
+            // displayPath is the applet's own name inside the applets directory
+            val packaging = AppletPackaging(AndroidAppletScanner.appletsRoot(this@MainActivity))
+            val target = if (entry.sourceKind == AppletSourceKind.ZIP) {
+                packaging.unpack(entry.displayPath) { zipStorage.backup(entry, it) }
+            } else {
+                packaging.pack(entry.displayPath)
+            };
+            { hostState = hostState.copy(statusMessage = "'${entry.name}' is now $target") }
+        }
+
+        override fun restoreBackup(entry: AppletEntry) = editFiles("restore '${entry.name}'", entry) {
+            val resolved = AndroidAppletScanner.resolveRef(this@MainActivity, decodeAndroidAppletRef(entry.sourceRef))
+            zipStorage.restore(entry, resolved.provider);
+            { hostState = hostState.copy(statusMessage = "'${entry.name}' was restored from its backup") }
+        }
+
+        /** Runs [work] off the main thread, rescans, then calls the function it returned. [entry] must not be running. */
+        private fun editFiles(what: String, entry: AppletEntry? = null, work: () -> (() -> Unit)) {
+            if (entry != null && entry.sourceRef == activeSession?.entry?.sourceRef) {
+                hostState = hostState.copy(scanError = "Close '${entry.name}' first.")
+                return
+            }
+            lifecycleScope.launch {
+                runCatching { withContext(Dispatchers.IO) { work() } }
+                    .onSuccess { done ->
+                        refreshDirectoryScan()
+                        done()
+                    }
+                    .onFailure { err ->
+                        hostState = hostState.copy(scanError = "Failed to $what: ${err.message}")
+                    }
+            }
         }
 
         override fun clearStatusMessage() {
@@ -211,6 +288,9 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = showPicker && activeSession != null) {
                 showPicker = false
             }
+            BackHandler(enabled = showSettings) {
+                showSettings = false
+            }
 
             App(
                 activeSession = activeSession,
@@ -226,12 +306,22 @@ class MainActivity : ComponentActivity() {
                     if (activeSession != null) showPicker = false
                 },
                 onCloseApplet = {
-                    mcpHost.stop()
+                    leaveWorkspace {
+                        mcpHost.stop()
+                        refreshMcpState()
+                        activeSession = null
+                        showPicker = true
+                    }
+                },
+                showSettings = showSettings,
+                onShowSettings = {
                     refreshMcpState()
-                    activeSession = null
-                    showPicker = true
-                }
+                    showSettings = it
+                },
+                platformSettings = { AiProviderSettings(aiSettings.value, onChange = ::updateAiSettings) }
             )
+
+            AiOverlay()
         }
     }
 
@@ -319,7 +409,147 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun launchResolvedApplet(resolved: ResolvedApplet, initialFeatureId: String? = null) {
+    @Composable
+    private fun AiOverlay() {
+        val currentAgent = agent
+        val session = activeSession
+        val isZip = session?.entry?.sourceKind == AppletSourceKind.ZIP
+        MaterialTheme {
+            if (showAi && !showSettings && currentAgent != null && session != null) {
+                BackHandler { showAi = false }
+                val provider = aiSettings.value.provider
+                AiChatScreen(
+                    agent = currentAgent,
+                    title = session.entry.name,
+                    provider = provider,
+                    commitLabel = if (isZip) "Repack zip" else "Commit",
+                    onSend = { text -> provider?.let { runAgent(currentAgent, text, it, isZip) } },
+                    onStop = { agentJob?.cancel() },
+                    onCommit = { commitChanges() },
+                    onDiscard = {
+                        currentAgent.overlay.discard()
+                        currentAgent.note("The user discarded all uncommitted changes")
+                        hostActions.reloadActiveApplet()
+                    },
+                    onOpenSettings = { showSettings = true },
+                    onClose = { showAi = false }
+                )
+            }
+
+            if (askRepack && session != null) {
+                AlertDialog(
+                    onDismissRequest = { askRepack = false },
+                    title = { Text("Repack ${session.entry.displayPath}?") },
+                    text = { Text("The AI's changes are only in memory. Repacking writes them to the zip and keeps a backup of the old one.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            askRepack = false
+                            commitChanges()
+                        }) { Text("Repack") }
+                    },
+                    dismissButton = { TextButton(onClick = { askRepack = false }) { Text("Not yet") } }
+                )
+            }
+
+            pendingLeave?.let { leave ->
+                AlertDialog(
+                    onDismissRequest = { pendingLeave = null },
+                    title = { Text("Save changes?") },
+                    text = { Text("${session?.entry?.name} has changes that are only in memory.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingLeave = null
+                            agentJob?.cancel()
+                            commitChanges { leaveNow(leave) }
+                        }) { Text(if (isZip) "Repack zip" else "Commit") }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(onClick = { pendingLeave = null }) { Text("Cancel") }
+                            TextButton(onClick = {
+                                pendingLeave = null
+                                leaveNow(leave)
+                            }) { Text("Discard") }
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    private fun updateAiSettings(settings: AiSettings) {
+        aiSettings.value = settings
+        saveAiSettingsJob?.cancel()
+        saveAiSettingsJob = lifecycleScope.launch {
+            delay(300) // typing
+            withContext(Dispatchers.IO) { aiSettingsStore.save(settings) }
+        }
+    }
+
+    /** Opens the chat for the running applet, first restarting it on an in-memory copy if it does not have one yet. */
+    private fun openAi(isNew: Boolean = false) {
+        if (agent == null) {
+            val session = activeSession ?: return
+            if (mcpHost.overlay == null) {
+                sessionCounter += 1L
+                activeSession = mcpHost.attach(session.copy(sessionKey = sessionCounter), forAi = true)
+                refreshMcpState()
+            }
+            agent = mcpHost.createAgent(isNew)
+        }
+        if (agent == null) {
+            hostState = hostState.copy(statusMessage = "This applet cannot be edited.")
+            return
+        }
+        showPicker = false
+        showAi = true
+    }
+
+    private fun runAgent(agent: AiAgent, text: String, provider: AiProvider, isZip: Boolean) {
+        agentJob = lifecycleScope.launch {
+            agent.send(text, provider)
+            askRepack = isZip && agent.overlay.changeCount() > 0
+        }
+    }
+
+    private fun commitChanges(then: () -> Unit = {}) {
+        val overlay = mcpHost.overlay ?: return
+        lifecycleScope.launch {
+            agentJob?.join()
+            runCatching { withContext(Dispatchers.IO) { overlay.commit() } }
+                .onSuccess { count ->
+                    agent?.note("Saved $count change(s) to ${activeSession?.entry?.displayPath}")
+                    then()
+                }
+                .onFailure { err ->
+                    val message = "Saving failed: ${err.message}. The changes are still in memory."
+                    agent?.post(AiMessage.Role.ERROR, message)
+                    hostState = hostState.copy(scanError = message)
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    /** Runs [then], which replaces or closes the open applet, after asking about uncommitted changes. */
+    private fun leaveWorkspace(then: () -> Unit) {
+        if ((mcpHost.overlay?.changeCount() ?: 0) > 0) pendingLeave = then else leaveNow(then)
+    }
+
+    private fun leaveNow(then: () -> Unit) {
+        agentJob?.cancel()
+        agent = null
+        showAi = false
+        askRepack = false
+        then()
+    }
+
+    private fun launchResolvedApplet(resolved: ResolvedApplet, initialFeatureId: String? = null, then: () -> Unit = {}) =
+        leaveWorkspace {
+            startApplet(resolved, initialFeatureId)
+            then()
+        }
+
+    private fun startApplet(resolved: ResolvedApplet, initialFeatureId: String?) {
         sessionCounter += 1L
         activeSession = mcpHost.attach(
             ActiveAppletSession(

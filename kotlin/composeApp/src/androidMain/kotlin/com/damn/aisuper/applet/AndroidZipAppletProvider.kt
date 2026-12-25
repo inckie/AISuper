@@ -10,8 +10,8 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 class AndroidZipAppletProvider(
-    private val zipFile: File,
-    private val rootPrefix: String = ""
+    val zipFile: File,
+    val rootPrefix: String = ""
 ) : AppletProvider {
 
     override fun createLoader(): AppletResourceLoader =
@@ -48,8 +48,8 @@ class AndroidLocalDirectoryAppletProvider(
 
 class AndroidUriZipAppletProvider(
     private val context: Context,
-    private val uri: Uri,
-    private val rootPrefix: String = ""
+    val uri: Uri,
+    val rootPrefix: String = ""
 ) : AppletProvider {
 
     override fun createLoader(): AppletResourceLoader {
