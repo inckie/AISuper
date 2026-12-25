@@ -72,6 +72,47 @@ declare function geoGetCurrent(): Promise<{
     error?: string;
 }>;
 
+// Calendar Module (Native, Android, read-only)
+declare function calRequestPermission(): Promise<boolean>;
+declare function calGetAccounts(): Promise<{
+    success: boolean;
+    accounts?: Array<{
+        name: string;
+        type: string;
+        calendarCount: number;
+        calendarNames: string[];
+        color: string;
+    }>;
+    error?: string;
+}>;
+/** Occurrences overlapping [startMs, endMs). Defaults: start of today, and 14 days after startMs. */
+declare function calGetEvents(startMs?: number, endMs?: number): Promise<{
+    success: boolean;
+    events?: Array<{
+        id: string;
+        calendarId: string;
+        calendarName: string;
+        calendarColor: string;
+        accountName: string;
+        title: string;
+        description: string | null;
+        location: string | null;
+        startIso: string;
+        endIso: string;
+        startEpochMs: number;
+        endEpochMs: number;
+        isAllDay: boolean;
+        formattedDate: string;
+        formattedTime: string;
+        organizer: string;
+        responseStatus: "accepted" | "declined" | "tentative" | "needsAction" | "";
+        needsRsvp: boolean;
+        meetLink: string | null;
+        status: "confirmed" | "tentative";
+    }>;
+    error?: string;
+}>;
+
 // Audio Player Module (Native)
 declare function getAudioPlayers(): string[];
 declare function audioGetState(playerName: string): any;
@@ -87,3 +128,117 @@ declare function audioUnsubscribe(playerName: string, handlerName?: string): voi
 declare function mcpServerInfo(): { name: string; url: string; groups: string[] };
 declare function mcpListTools(group?: string): Promise<any[]>;
 declare function mcpCall(group: string, tool: string, args: Record<string, any>): Promise<any>;
+
+// Samsung Health Module (Native, Android)
+declare function shGetStatus(): Promise<{
+    ok: boolean;
+    available?: boolean;
+    sdkVersion?: string;
+    permissionsGranted?: string[];
+    permissionsMissing?: string[];
+    error?: string;
+    code?: string | null;
+}>;
+declare function shRequestPermissions(types?: string[] | string): Promise<{
+    ok: boolean;
+    available?: boolean;
+    granted?: string[];
+    denied?: string[];
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadBloodGlucose(startMs: number, endMs: number, limit?: number): Promise<{
+    ok: boolean;
+    available?: boolean;
+    records?: Array<{
+        uid: string;
+        startTimeMs: number;
+        endTimeMs: number;
+        updateTimeMs: number;
+        zoneOffsetSec: number | null;
+        glucoseMmol: number | null;
+        glucoseMgdl: number | null;
+        insulinInjectedU: number | null;
+        mealStatus: string | null;
+        mealTimeMs: number | null;
+        measurementType: string | null;
+        sampleSourceType: string | null;
+        medicationTaken: boolean | null;
+        series: Array<{ glucoseMmol: number; glucoseMgdl: number; timestampMs: number }>;
+    }>;
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadNutrition(startMs: number, endMs: number, limit?: number): Promise<{
+    ok: boolean;
+    available?: boolean;
+    records?: Array<{
+        uid: string;
+        startTimeMs: number;
+        endTimeMs: number;
+        updateTimeMs: number;
+        zoneOffsetSec: number | null;
+        mealType: string | null;
+        title: string | null;
+        calories: number | null;
+        carbsG: number | null;
+        fiberG: number | null;
+        sugarG: number | null;
+        proteinG: number | null;
+        fatG: number | null;
+    }>;
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadSteps(startMs: number, endMs: number, groupUnit?: "hourly" | "daily"): Promise<{
+    ok: boolean;
+    available?: boolean;
+    groupUnit?: string;
+    buckets?: Array<{ startTimeMs: number; endTimeMs: number; steps: number }>;
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadActivitySummary(startMs: number, endMs: number, groupUnit?: "hourly" | "daily"): Promise<{
+    ok: boolean;
+    available?: boolean;
+    groupUnit?: string;
+    buckets?: Array<{
+        startTimeMs: number;
+        endTimeMs: number;
+        distanceM: number;
+        activeTimeMin: number;
+        activeCalories: number;
+    }>;
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadExercises(startMs: number, endMs: number): Promise<{
+    ok: boolean;
+    available?: boolean;
+    sessions?: Array<{
+        uid: string;
+        startTimeMs: number;
+        endTimeMs: number;
+        durationMin: number;
+        exerciseType: string;
+        customTitle: string;
+        distanceM: number | null;
+        calories: number | null;
+        meanHeartRate: number | null;
+        comment: string;
+    }>;
+    error?: string;
+    code?: string | null;
+}>;
+declare function shReadChanges(dataType: "blood_glucose" | "nutrition" | "exercise", sinceMs: number): Promise<{
+    ok: boolean;
+    available?: boolean;
+    changes?: Array<{
+        changeType: "UPSERT" | "DELETE";
+        uid: string;
+        changeTimeMs: number;
+        data: any;
+    }>;
+    error?: string;
+    code?: string | null;
+}>;

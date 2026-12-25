@@ -70,6 +70,7 @@ npm run build
   - `{ "type": "http", "name": "httpMain" }`
 - `JsModuleRuntime` bridges `httpGet` when `http` module is present.
 - If module needs geolocation: `{ "type": "geolocation", "name": "geoMain" }`
+- If module needs the device calendar (Android only, read-only): `{ "type": "calendar", "name": "calendarMain", "optional": true }`, then `calRequestPermission()`, `calGetAccounts()`, `calGetEvents(startMs?, endMs?)`
 - Missing bridge symptoms: module loads, but calls fail or return empty.
 
 ## 4) Keight JS runtime compatibility rules (important)

@@ -72,6 +72,47 @@ declare function geoGetCurrent(): Promise<{
     error?: string;
 }>;
 
+// Calendar Module (Native, Android, read-only)
+declare function calRequestPermission(): Promise<boolean>;
+declare function calGetAccounts(): Promise<{
+    success: boolean;
+    accounts?: Array<{
+        name: string;
+        type: string;
+        calendarCount: number;
+        calendarNames: string[];
+        color: string;
+    }>;
+    error?: string;
+}>;
+/** Occurrences overlapping [startMs, endMs). Defaults: start of today, and 14 days after startMs. */
+declare function calGetEvents(startMs?: number, endMs?: number): Promise<{
+    success: boolean;
+    events?: Array<{
+        id: string;
+        calendarId: string;
+        calendarName: string;
+        calendarColor: string;
+        accountName: string;
+        title: string;
+        description: string | null;
+        location: string | null;
+        startIso: string;
+        endIso: string;
+        startEpochMs: number;
+        endEpochMs: number;
+        isAllDay: boolean;
+        formattedDate: string;
+        formattedTime: string;
+        organizer: string;
+        responseStatus: "accepted" | "declined" | "tentative" | "needsAction" | "";
+        needsRsvp: boolean;
+        meetLink: string | null;
+        status: "confirmed" | "tentative";
+    }>;
+    error?: string;
+}>;
+
 // Audio Player Module (Native)
 declare function getAudioPlayers(): string[];
 declare function audioGetState(playerName: string): any;
