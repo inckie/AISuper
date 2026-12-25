@@ -127,7 +127,7 @@ ResolvedStyle resolve_style_rule(const nlohmann::json& widget, const nlohmann::j
     ResolvedStyle out;
     if (!style_sheet.is_object()) return out;
 
-    std::string type = widget.value("type", "");
+    std::string type = field(widget, "type", "");
     if (auto dit = style_sheet.find("defaults"); dit != style_sheet.end() && dit->is_object()) {
         if (auto rit = dit->find(type); rit != dit->end()) {
             merge_rule(out, *rit);
@@ -177,8 +177,8 @@ ResolvedStyle resolve_style_rule(const nlohmann::json& widget, const nlohmann::j
 void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet, std::string& in_out_theme_key) {
     if (!ui || !style_sheet.is_object()) return;
 
-    std::string scheme = to_lower(style_sheet.value("scheme", "light"));
-    std::string name = style_sheet.value("name", "");
+    std::string scheme = to_lower(field(style_sheet, "scheme", "light"));
+    std::string name = field(style_sheet, "name", "");
     std::string accent_str;
     std::string danger_str;
     if (auto tit = style_sheet.find("tokens"); tit != style_sheet.end() && tit->is_object()) {

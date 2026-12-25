@@ -80,7 +80,7 @@ cui_size resolve_width(const nlohmann::json& widget, bool parent_is_row) {
         float w = wit->get<float>();
         if (w > 0.0f) return CUI_GROW(w);
     }
-    if (widget.value("fillMaxSize", false) || widget.value("fillMaxWidth", false)) {
+    if (field(widget, "fillMaxSize", false) || field(widget, "fillMaxWidth", false)) {
         return CUI_FILL;
     }
     return CUI_FIT;
@@ -91,7 +91,7 @@ cui_size resolve_height(const nlohmann::json& widget, bool parent_is_row) {
         float w = wit->get<float>();
         if (w > 0.0f) return CUI_GROW(w);
     }
-    if (widget.value("fillMaxSize", false)) {
+    if (field(widget, "fillMaxSize", false)) {
         return CUI_FILL;
     }
     return CUI_FIT;
@@ -355,12 +355,12 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
                                    bool parent_is_row) {
     if (!is_visible(widget, values)) return;
 
-    std::string type = widget.value("type", "");
+    std::string type = field(widget, "type", "");
     std::string widget_id = (widget.contains("id") && widget["id"].is_string()) ? widget["id"].get<std::string>() : "";
     ResolvedStyle style = resolve_style_rule(widget, style_sheet);
 
     if (type == "Column") {
-        bool scrollable = widget.value("isScrollable", false);
+        bool scrollable = field(widget, "isScrollable", false);
         cui_box box{};
         box.dir = CUI_COLUMN;
         box.gap = 8.0f;
@@ -384,7 +384,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Row") {
-        bool scrollable = widget.value("isScrollable", false);
+        bool scrollable = field(widget, "isScrollable", false);
         cui_box box{};
         box.dir = CUI_ROW;
         box.align = CUI_ALIGN_CENTER;
@@ -420,8 +420,8 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             ? widget["columns"]
             : nlohmann::json::array();
 
-        bool scrollable = widget.value("isScrollable", false);
-        std::string scroll_dir = to_lower(widget.value("scrollDirection", "horizontal"));
+        bool scrollable = field(widget, "isScrollable", false);
+        std::string scroll_dir = to_lower(field(widget, "scrollDirection", "horizontal"));
 
         cui_box tbl{};
         tbl.dir = CUI_COLUMN;
@@ -503,7 +503,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Text") {
-        std::string text = widget.value("text", "");
+        std::string text = field(widget, "text", "");
         if (!widget_id.empty() && values.is_object() && values.contains(widget_id)) {
             std::string bound = value_as_string(values[widget_id]);
             if (!bound.empty() || values[widget_id].is_string()) {
@@ -524,7 +524,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
         if (!align_raw.empty()) {
             opts.align = parse_text_align(align_raw);
         }
-        opts.nowrap = style.no_break || widget.value("noBreak", false);
+        opts.nowrap = style.no_break || field(widget, "noBreak", false);
         opts.width = resolve_width(widget, parent_is_row);
 
         bool needs_box = style.background_color.has_value() || style.padding.has_value() ||
@@ -561,14 +561,14 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             }
         }
 
-        std::string hint = widget.value("hint", "");
+        std::string hint = field(widget, "hint", "");
         cui_input_opts opts{};
         opts.placeholder = frame_cstr(ui, hint);
-        opts.password = widget.value("password", false);
+        opts.password = field(widget, "password", false);
         opts.width = resolve_width(widget, parent_is_row);
         if (opts.width.kind == CUI_SIZE_FIT) opts.width = CUI_FILL;
 
-        bool single_line = widget.value("singleLine", true);
+        bool single_line = field(widget, "singleLine", true);
         int flags = 0;
         if (single_line) {
             flags = cui_input_ex(ui, key.c_str(), buf.data(), buf.size(), &opts);
@@ -586,7 +586,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             bridge_.set_value(widget_id, val.dump());
         }
         if (flags & CUI_SUBMITTED) {
-            std::string ime = to_lower(widget.value("imeAction", ""));
+            std::string ime = to_lower(field(widget, "imeAction", ""));
             std::string next_focus = widget.contains("nextFocusId") && widget["nextFocusId"].is_string()
                 ? widget["nextFocusId"].get<std::string>()
                 : "";
@@ -598,7 +598,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             } else {
                 std::string action_name = (widget.contains("onImeAction") && widget["onImeAction"].is_string())
                     ? widget["onImeAction"].get<std::string>()
-                    : widget.value("imeAction", "");
+                    : field(widget, "imeAction", "");
                 if (!action_name.empty()) {
                     bridge_.send_action(action_name, "[]");
                 }
@@ -608,11 +608,11 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Button") {
-        std::string label = widget.value("text", "Button");
+        std::string label = field(widget, "text", "Button");
         std::string icon_url = (widget.contains("icon") && widget["icon"].is_string())
             ? widget["icon"].get<std::string>()
             : "";
-        std::string action = widget.value("action", "");
+        std::string action = field(widget, "action", "");
         std::string args_json = (widget.contains("actionArgs") && widget["actionArgs"].is_array())
             ? widget["actionArgs"].dump()
             : "[]";
@@ -632,7 +632,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             opts.variant = CUI_BUTTON_SECONDARY;
         }
 
-        if (widget.value("fillMaxWidth", false)) {
+        if (field(widget, "fillMaxWidth", false)) {
             opts.full_width = true;
             opts.width = CUI_FILL;
         } else {
@@ -715,7 +715,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
             source = widget["data"].get<std::string>();
         }
         if (source.empty()) {
-            source = widget.value("url", "");
+            source = field(widget, "url", "");
         }
         if (source.empty()) return;
 
@@ -731,7 +731,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
         }
 
         cui_image_opts opts{};
-        bool fill_w = widget.value("fillMaxWidth", false) || widget.value("fillMaxSize", false);
+        bool fill_w = field(widget, "fillMaxWidth", false) || field(widget, "fillMaxSize", false);
         bool has_row_weight = parent_is_row && widget.contains("weight") && widget["weight"].is_number() &&
                               widget["weight"].get<float>() > 0.0f;
         bool flexible_w = fill_w || has_row_weight;
@@ -788,8 +788,8 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "AudioPlayer") {
-        std::string player = widget.value("player", "");
-        std::string title = widget.value("title", "Audio Player");
+        std::string player = field(widget, "player", "");
+        std::string title = field(widget, "title", "Audio Player");
         std::string prefix = player + ".media";
         std::string phase = (values.is_object() && values.contains(prefix + ".state"))
             ? value_as_string(values[prefix + ".state"])
@@ -849,7 +849,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
         }
 
         std::string key = widget_id.empty() ? "dropdown_anon" : widget_id;
-        std::string hint = widget.value("hint", "Select");
+        std::string hint = field(widget, "hint", "Select");
         cui_select_opts opts{};
         opts.placeholder = frame_cstr(ui, hint);
         opts.width = resolve_width(widget, parent_is_row);
@@ -873,11 +873,11 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Switch") {
-        bool fallback = widget.value("checked", false);
+        bool fallback = field(widget, "checked", false);
         bool checked = (!widget_id.empty() && values.is_object() && values.contains(widget_id))
             ? value_as_bool(values[widget_id], fallback)
             : fallback;
-        std::string label = widget.value("text", "");
+        std::string label = field(widget, "text", "");
         std::string keyed_label = widget_id.empty() ? label : (label + "##" + widget_id);
 
         if (cui_switch_ex(ui, keyed_label.c_str(), &checked, nullptr)) {
@@ -907,7 +907,7 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Progress") {
-        bool indet = widget.value("indeterminate", false);
+        bool indet = field(widget, "indeterminate", false);
         float progress = 0.0f;
         bool has_val = false;
         if (widget.contains("progressId") && widget["progressId"].is_string()) {
@@ -930,8 +930,8 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
     }
 
     if (type == "Slider") {
-        float min_v = widget.value("min", 0.0f);
-        float max_v = widget.value("max", 100.0f);
+        float min_v = field(widget, "min", 0.0f);
+        float max_v = field(widget, "max", 100.0f);
         if (max_v <= min_v) max_v = 100.0f;
         float step = (widget.contains("step") && widget["step"].is_number()) ? widget["step"].get<float>() : 0.0f;
         float fallback = (widget.contains("value") && widget["value"].is_number()) ? widget["value"].get<float>() : min_v;

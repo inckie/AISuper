@@ -106,16 +106,17 @@ export function resolveStyleRule(widget: Widget, styleSheet?: StyleSheet | null)
   return applyTokenFallbacks(widget, merged, styleSheet);
 }
 
-export function resolveDynamicWidgets(value: JsonValue | undefined): Widget[] {
+/** The widgets in [value], without anything that is not one. */
+export function resolveDynamicWidgets(value: unknown): Widget[] {
   if (!value) return [];
   if (Array.isArray(value)) {
-    return (value as unknown[]).filter(isWidget);
+    return value.filter(isWidget);
   }
   if (typeof value === 'string') {
     try {
       const parsed: unknown = JSON.parse(value);
       if (Array.isArray(parsed)) {
-        return (parsed as unknown[]).filter(isWidget);
+        return parsed.filter(isWidget);
       }
     } catch {
       return [];

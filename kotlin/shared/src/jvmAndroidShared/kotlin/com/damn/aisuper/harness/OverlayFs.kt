@@ -81,18 +81,6 @@ class OverlayFs(private val base: AppletFs) : AppletFs, AppletResourceLoader {
         return count
     }
 
-    /** Drops the pending change to [path], or puts back an earlier [change] captured with [pending]. */
-    @Synchronized
-    fun restore(path: String, change: Pair<Boolean, ByteArray?>) {
-        val p = AppletFs.normalize(path)
-        if (change.first) changes[p] = change.second else changes.remove(p)
-    }
-
-    /** Whether [path] has a pending change, and its bytes. */
-    @Synchronized
-    fun pending(path: String): Pair<Boolean, ByteArray?> =
-        AppletFs.normalize(path).let { (it in changes) to changes[it] }
-
     @Synchronized
     fun discard(): Int = changes.size.also { changes.clear() }
 }

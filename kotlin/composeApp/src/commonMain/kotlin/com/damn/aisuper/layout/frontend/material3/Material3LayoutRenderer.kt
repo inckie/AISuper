@@ -62,6 +62,7 @@ import com.damn.aisuper.layout.StyleSheet
 import com.damn.aisuper.layout.SwitchWidget
 import com.damn.aisuper.layout.TextFieldWidget
 import com.damn.aisuper.layout.TextWidget
+import com.damn.aisuper.layout.UnknownWidget
 import com.damn.aisuper.layout.Widget
 import com.damn.aisuper.layout.applyStyleRule
 import com.damn.aisuper.layout.normalizeImageDataUri
@@ -153,6 +154,8 @@ fun RenderWidget(
                 RenderWidget(cell, values, styleSheet, onValueChange, onAction, onModuleCommand, cellModifier)
             }
         }
+
+        is UnknownWidget -> Unit
 
         is TableRowWidget -> {
             val rowModifier = modifier.then(widget.layoutModifier()).applyStyleRule(style)

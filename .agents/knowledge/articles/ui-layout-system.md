@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-06-20T05:03:47.078480+00:00'
 id: ui-layout-system
-modified: '2026-12-25T08:19:16.533404+00:00'
+modified: '2026-12-25T23:14:55.198010+00:00'
 tags:
 - ui
 - layout
@@ -54,6 +54,17 @@ Applets running as Android home screen widgets or host Live Tiles can provide de
   * Widget buttons run their action, then the widget is redrawn. Tapping anywhere else opens the feature in the app.
   * In a `Row` or `Column`, every child with a `weight` gets an equal share, whatever the number. Buttons with a transparent `containerColor` render as plain text.
   * While the app is closed, `geoGetCurrent()` usually finds no location. Save the last position in app mode and reuse it in widget mode.
+
+## Data the Runtime Does Not Know
+
+An applet can be newer than the app that opens it, or contain a mistake. One unknown part must not take the screen down:
+
+* **Widgets.** Each widget is decoded on its own. One with an unknown `type`, or with a field of the wrong type (`"text": {}`), becomes an `UnknownWidget`: it draws nothing, keeps its original JSON, and its siblings stay. This holds for layout files, `setLayout()` and dynamic children, whether these are an array or a JSON string. The log names the place, for example `layout.children[1]: Chart: ...`.
+* **Tile reports.** An unknown `health` word reads as `idle` and an unknown `sizeHint` as `medium`. Upper and lower case do not matter.
+* **Other renderers.** The C++ client reads widget fields through `field(widget, "text", "")`, which returns the default when the type is wrong; `json::value()` would throw and end the app. The web client skips a widget that fails to render and writes a warning to the browser console.
+* **Tools that write files do the opposite.** `file_write`, `file_edit` and the built-in agent refuse the same mistakes, because the author can still fix them.
+
+When you add a renderer or a message, decide what an unknown word means there, and test it with one.
 
 ## Modal Dialogs & Alerts
 

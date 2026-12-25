@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, type CSSProperties } from 'react';
+import { Component, Fragment, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   booleanOrNull,
   floatOrNull,
@@ -82,7 +82,37 @@ function textFieldActionKey(widget: Widget): string {
   return (widget.imeAction ?? 'default').trim().toLowerCase();
 }
 
-export function WidgetRenderer({
+/** Applets are written by others: a widget with a field of the wrong type is skipped, and the rest stays on screen. */
+class WidgetBoundary extends Component<{ type: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.warn(`Skipped a ${this.props.type} widget:`, error);
+  }
+
+  componentDidUpdate(previous: { children: ReactNode }, before: { failed: boolean }) {
+    // A new snapshot may have repaired it.
+    if (before.failed && previous.children !== this.props.children) this.setState({ failed: false });
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export function WidgetRenderer(props: RenderProps): JSX.Element | null {
+  return (
+    <WidgetBoundary type={props.widget.type}>
+      <WidgetContent {...props} />
+    </WidgetBoundary>
+  );
+}
+
+function WidgetContent({
   widget,
   values,
   styleSheet,
@@ -101,7 +131,7 @@ export function WidgetRenderer({
 
   switch (widget.type) {
     case 'Column': {
-      const children = widget.children ?? [];
+      const children = resolveDynamicWidgets(widget.children);
       const dynamic = widget.dynamicChildrenId ? resolveDynamicWidgets(values[widget.dynamicChildrenId]) : [];
       const allChildren = [...children, ...dynamic];
       return (
@@ -133,7 +163,7 @@ export function WidgetRenderer({
     }
 
     case 'Row': {
-      const children = widget.children ?? [];
+      const children = resolveDynamicWidgets(widget.children);
       const dynamic = widget.dynamicChildrenId ? resolveDynamicWidgets(values[widget.dynamicChildrenId]) : [];
       const allChildren = [...children, ...dynamic];
       return (
@@ -166,7 +196,7 @@ export function WidgetRenderer({
     }
 
     case 'Table': {
-      const rows = (widget.rows && widget.rows.length > 0 ? widget.rows : widget.children) ?? [];
+      const rows = resolveDynamicWidgets(widget.rows?.length ? widget.rows : widget.children);
       const dynamic = widget.dynamicRowsId || widget.dynamicChildrenId
         ? resolveDynamicWidgets(values[widget.dynamicRowsId ?? widget.dynamicChildrenId!])
         : [];
@@ -190,7 +220,7 @@ export function WidgetRenderer({
             <tbody>
               {allRows.map((row, rIdx) => {
                 const cells = ('children' in row && Array.isArray((row as any).children))
-                  ? (row as any).children
+                  ? resolveDynamicWidgets((row as any).children)
                   : [row];
                 const visibleCells = cells.filter((c: Widget) => {
                   return c.visibilityId ? booleanOrNull(values[c.visibilityId]) ?? true : true;
@@ -239,7 +269,7 @@ export function WidgetRenderer({
     }
 
     case 'TableRow': {
-      const children = widget.children ?? [];
+      const children = resolveDynamicWidgets(widget.children);
       return (
         <div
           style={{

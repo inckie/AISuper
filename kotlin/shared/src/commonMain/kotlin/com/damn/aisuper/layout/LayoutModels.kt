@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonElement
  */
 @Serializable
 data class LayoutRoot(
-    val layout: Widget
+    val layout: WidgetNode
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -32,6 +32,22 @@ sealed class Widget {
     abstract val visibilityId: String?
 }
 
+/** A widget inside a layout. Always use this type in models: it keeps one bad widget from failing the rest. */
+typealias WidgetNode = @Serializable(with = WidgetSerializer::class) Widget
+
+/**
+ * A widget this version cannot read: an unknown `type`, or a known one with a wrong field.
+ * Nothing is drawn for it, and it is written back exactly as it came.
+ */
+data class UnknownWidget(val json: JsonElement, val reason: String) : Widget() {
+    override val id: String? get() = null
+    override val fillMaxWidth: Boolean get() = false
+    override val fillMaxSize: Boolean get() = false
+    override val weight: Float? get() = null
+    override val classes: List<String> get() = emptyList()
+    override val visibilityId: String? get() = null
+}
+
 @Serializable
 @SerialName("Column")
 data class ColumnWidget(
@@ -41,7 +57,7 @@ data class ColumnWidget(
     override val weight: Float? = null,
     override val classes: List<String> = emptyList(),
     override val visibilityId: String? = null,
-    val children: List<Widget> = emptyList(),
+    val children: List<WidgetNode> = emptyList(),
     val dynamicChildrenId: String? = null,
     val isScrollable: Boolean = false
 ) : Widget()
@@ -55,7 +71,7 @@ data class RowWidget(
     override val weight: Float? = null,
     override val classes: List<String> = emptyList(),
     override val visibilityId: String? = null,
-    val children: List<Widget> = emptyList(),
+    val children: List<WidgetNode> = emptyList(),
     val dynamicChildrenId: String? = null,
     val isScrollable: Boolean = false
 ) : Widget()
@@ -236,8 +252,8 @@ data class TableWidget(
     override val weight: Float? = null,
     override val classes: List<String> = emptyList(),
     override val visibilityId: String? = null,
-    val children: List<Widget> = emptyList(),
-    val rows: List<Widget> = emptyList(),
+    val children: List<WidgetNode> = emptyList(),
+    val rows: List<WidgetNode> = emptyList(),
     val dynamicChildrenId: String? = null,
     val dynamicRowsId: String? = null,
     val isScrollable: Boolean = false,
@@ -259,5 +275,5 @@ data class TableRowWidget(
     override val weight: Float? = null,
     override val classes: List<String> = emptyList(),
     override val visibilityId: String? = null,
-    val children: List<Widget> = emptyList()
+    val children: List<WidgetNode> = emptyList()
 ) : Widget()
