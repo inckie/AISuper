@@ -21,7 +21,7 @@ This directory is a dedicated TypeScript workspace for AISuper JS modules.
 
 - `id` is informational and used in build logs.
 - `entry` is relative to the module directory.
-- `output` is written to `composeApp/src/commonMain/composeResources/files/`.
+- `output` is written to `kotlin/applet-provider/src/commonMain/composeResources/files/`.
 
 ## Runtime contract
 
@@ -67,6 +67,7 @@ Registers module functions to be exposed to the host application.
 ```bash
 npm install
 npm run typecheck
+npm test
 npm run build
 ```
 
@@ -79,7 +80,7 @@ npm run watch
 ## Included examples
 
 - `modules/template` - minimal starter module.
-- `modules/miami_metromover` - TypeScript JS implementation of the MetroMover backend APIs.
+- `modules/gemini`, `modules/transmission`, `modules/weather` - modules that call web APIs.
 
 ## Documentation
 
@@ -92,7 +93,7 @@ This workspace includes polyfills for testing:
 - **`polyfills.ts`** - `xmlParse`, `httpGet`, `registerExports` implementations
 - **`test-setup.ts`** - Test utilities and mock data helpers
 
-Use these for unit testing your modules in Node.js with full IDE debugging support.
+`tests/modules.test.mjs` uses them to test the real modules in Node.js. After changing one of these files or `types/`, run `npm run sync-template`.
 
 ## Module Development Quick Start
 

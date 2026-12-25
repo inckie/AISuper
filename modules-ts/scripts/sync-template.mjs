@@ -26,22 +26,24 @@ const filesToSync = [
     dest: path.join(templateRoot, "typescript", "tsconfig.json")
   },
   {
-    src: path.join(repoRoot, "client-react", "src", "types.ts"),
+    src: path.join(repoRoot, "packages", "applet-web-runtime", "src", "types.ts"),
     dest: path.join(templateRoot, "applet", "types", "layout-types.ts")
   }
 ];
 
-async function sync() {
-  console.log("[sync-template] Synchronizing files to template directory...");
-  for (const entry of filesToSync) {
-    try {
-      await fs.mkdir(path.dirname(entry.dest), { recursive: true });
-      await fs.copyFile(entry.src, entry.dest);
-      console.log(`  Synced: ${path.basename(entry.src)} -> ${path.relative(repoRoot, entry.dest)}`);
-    } catch (error) {
-      console.error(`  Failed to sync ${entry.src}: ${error.message}`);
-    }
+// --check writes nothing and fails when a copy is outdated. Line endings are ignored.
+const check = process.argv.includes("--check");
+const read = async (file) => (await fs.readFile(file, "utf8")).replaceAll("\r\n", "\n");
+
+for (const { src, dest } of filesToSync) {
+  const source = await read(src); // a missing source stops the script with an error
+  const name = path.relative(repoRoot, dest);
+  if (!check) {
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.writeFile(dest, source);
+    console.log(`Synced ${name}`);
+  } else if (source !== await read(dest).catch(() => null)) {
+    console.error(`${name} is outdated. Run: npm run sync-template (in modules-ts)`);
+    process.exitCode = 1;
   }
 }
-
-sync().catch(console.error);
