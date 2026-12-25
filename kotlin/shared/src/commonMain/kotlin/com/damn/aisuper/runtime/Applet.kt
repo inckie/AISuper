@@ -32,6 +32,8 @@ import com.damn.aisuper.modal.ModalHostState
  *
  * Manages the lifecycle and feature modules for a dynamically loaded Applet.
  * See [[applet-lifecycle]] for loading mechanisms.
+ * It is the Kotlin core of [[law-core-contracts]], stays free of UI as [[law-thin-renderers]] asks,
+ * and holds the dialogs of [[law-explicit-dialogs]].
  */
 class Applet(
     private val engineFactory: () -> AppJSEngine,

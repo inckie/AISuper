@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:58.173333+00:00'
 id: js-modules-creation-skill
-modified: '2026-12-25T22:49:09.342816+00:00'
+modified: '2026-12-25T23:07:01.131079+00:00'
 tags:
 - skills
 - js-modules
@@ -195,7 +195,7 @@ The parser automatically decodes XML entities, extracts attributes into an `@att
 }
 ```
 
-*Note: The exact behavior of the parser is defined in the native Kotlin engine, but a fully compatible JavaScript implementation is available in `template/typescript/polyfills.ts` for unit testing. For more details on the architecture and debugging, see [[Architecture: XML Parsing Integration]].*
+*Note: The exact behavior of the parser is defined in the native Kotlin engine, but a fully compatible JavaScript implementation is available in `template/typescript/polyfills.ts` for unit testing. For more details on the architecture and debugging, see [[architecture-overview]].*
 
 ## 8) Test strategy
 
