@@ -1,0 +1,16 @@
+name: AISuper
+prefix: AIS
+workdays:
+- 0
+- 1
+- 2
+- 3
+- 4
+summary: '[[AIS-1]] holds the decisions that open the rest. [[AIS-5]] gives agents rules, in [[project-laws]],
+  and one command to check them. [[AIS-17]] removes the differences between runtimes and then holds every
+  core and renderer to the same contracts. [[AIS-36]] can wait, and [[AIS-41]] may never be needed.'
+description: |-
+  What should change in AISuper, starting with the follow-ups of three reviews from 25 December 2026. What is true now is in the knowledge base in `.agents/knowledge`, and the rules that every change keeps are in [[project-laws]].
+
+  Approved so far: [[AIS-6]], the laws in [[AIS-12]] and all three pull requests in [[AIS-17]].
+summary_basis: 64b6f642f2e8
