@@ -7,6 +7,7 @@
     android:updatePeriodMillis="1800000"
     android:configure="com.damn.aisuper.widget.WidgetConfigurationActivity"
     android:resizeMode="horizontal|vertical"
+    android:widgetFeatures="reconfigurable"
     android:widgetCategory="home_screen"
     android:description="@string/widget_description" />
 

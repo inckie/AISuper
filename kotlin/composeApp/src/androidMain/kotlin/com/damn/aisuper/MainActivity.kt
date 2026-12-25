@@ -355,7 +355,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        val featureId = intent.getStringExtra("featureId")
+        val featureId = intent.getStringExtra(AndroidShortcutHelper.EXTRA_FEATURE_ID)
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 intent.data?.let { uri ->

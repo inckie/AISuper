@@ -41,5 +41,7 @@ class WidgetActionCallback : ActionCallback {
 
         val applet = WidgetAppletManager.getOrCreateApplet(context, glanceId, appletRef, featureId) ?: return
         applet.handleAction(actionName, actionArgs)
+        // Glance stops observing the applet's state soon after an update, so changes must be pushed
+        AISuperWidget().update(context, glanceId)
     }
 }

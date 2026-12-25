@@ -18,12 +18,15 @@ import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
@@ -45,6 +48,7 @@ import androidx.glance.unit.ColorProvider
 import com.damn.aisuper.R
 import com.damn.aisuper.ambient.TileHealth
 import com.damn.aisuper.ambient.TileReport
+import com.damn.aisuper.applet.AndroidShortcutHelper
 import com.damn.aisuper.layout.ImageWidget
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.StyleSheet
@@ -54,11 +58,15 @@ import com.damn.aisuper.layout.parseColorOrNull
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.runtime.Feature
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -77,6 +85,14 @@ private val json = Json { ignoreUnknownKeys = true }
 
 private const val TAG = "AISuperWidget"
 
+/** Half of the widget's updatePeriodMillis: periodic updates reload the applet, taps and resizes reuse it. */
+private const val APPLET_MAX_AGE_MS = 15 * 60 * 1000L
+
+private const val PRELOAD_TIMEOUT_MS = 20_000L
+
+/** Outlives a widget update, because loading an applet can't be cancelled half way. */
+private val loadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
 @OptIn(ExperimentalGlanceApi::class)
 class AISuperWidget : GlanceAppWidget() {
 
@@ -88,6 +104,12 @@ class AISuperWidget : GlanceAppWidget() {
 
     @SuppressLint("RestrictedApi")
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        AndroidAppContextHolder.appContext = context.applicationContext
+        // Load before the first frame: until then the launcher keeps showing the previous content
+        val preloaded = withTimeoutOrNull(PRELOAD_TIMEOUT_MS) {
+            loadScope.async { preloadApplet(context, id) }.await()
+        }
+
         provideContent {
             val prefs      = currentState<Preferences>()
             val appletRef  = prefs[PREF_APPLET_REF]  ?: ""
@@ -120,15 +142,12 @@ class AISuperWidget : GlanceAppWidget() {
                 return@provideContent
             }
 
-            var applet by remember { mutableStateOf<Applet?>(null) }
+            var applet by remember { mutableStateOf(preloaded) }
+            var loadFailed by remember { mutableStateOf(false) }
 
             LaunchedEffect(appletRef, featureId) {
-                if (featureId.isNotEmpty() && appletRef.isNotEmpty()) {
-                    if (AndroidAppContextHolder.appContext == null) {
-                        AndroidAppContextHolder.appContext = context.applicationContext
-                    }
-                    applet = WidgetAppletManager.getOrCreateApplet(context, id, appletRef, featureId)
-                }
+                applet = WidgetAppletManager.getOrCreateApplet(context, id, appletRef, featureId)
+                loadFailed = applet == null
             }
 
             val currentFeatureFlow = applet?.currentFeature ?: MutableStateFlow<Feature?>(null)
@@ -165,6 +184,7 @@ class AISuperWidget : GlanceAppWidget() {
                     .fillMaxSize()
                     .background(ColorProvider(screenBg))
                     .padding(4.dp)
+                    .clickable(actionStartActivity(AndroidShortcutHelper.launchIntent(context, appletRef, featureId)))
             ) {
                 when {
                     widgetLayoutRoot != null -> {
@@ -196,7 +216,9 @@ class AISuperWidget : GlanceAppWidget() {
                             horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                         ) {
                             Text(
-                                "Loading...",
+                                context.getString(
+                                    if (loadFailed) R.string.lbl_widget_unavailable else R.string.lbl_widget_loading
+                                ),
                                 style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp)
                             )
                         }
@@ -205,6 +227,13 @@ class AISuperWidget : GlanceAppWidget() {
             }
         }
     }
+}
+
+private suspend fun preloadApplet(context: Context, id: GlanceId): Applet? {
+    val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+    val appletRef = prefs[PREF_APPLET_REF] ?: return null
+    val featureId = prefs[PREF_FEATURE_ID] ?: return null
+    return WidgetAppletManager.getOrCreateApplet(context, id, appletRef, featureId, APPLET_MAX_AGE_MS)
 }
 
 /** Ambient TileReport renderer for Android Glance interactive widgets. */

@@ -76,7 +76,7 @@ The `template/typescript` project includes polyfills that mock the native runtim
 Applets can adapt cleanly when pinned as an Android Glance widget (`FeaturePresentationMode.WIDGET`) or surfaced on a host Live Tile:
 
 1. **Declare Widget Support & Specialized Layout in `applet.json`:**
-   Set `"supportsWidget": true` on the feature and optionally point `"widgetLayout"` (or `"layouts": { "widget": "..." }`) to a compact widget layout JSON tailored for home screen dimensions.
+   Set `"supportsWidget": true` on the feature and optionally point `"widgetLayout"` (or `"layouts": { "widget": "..." }`) to a compact widget layout JSON tailored for home screen dimensions. The full app layout does not fit a widget, so always provide one.
 2. **Adapt Behavior via `getPresentationMode()` & Hooks:**
    In `feature.js`, check `getPresentationMode()` (`"app"` vs `"widget"`). You can update the widget layout dynamically with `await setWidgetLayout(layoutJsonOrObject)` or define global `getWidgetLayout()` returning the compact layout.
 3. **Emit Ambient `TileReport`s:**
