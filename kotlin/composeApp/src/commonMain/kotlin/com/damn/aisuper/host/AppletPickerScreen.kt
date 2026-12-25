@@ -493,7 +493,7 @@ private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
     confirm?.let { (title, text, action) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(title) },
+            title = { Text("$title: ${entry.name}") },
             text = { Text(text) },
             confirmButton = {
                 TextButton(onClick = {
