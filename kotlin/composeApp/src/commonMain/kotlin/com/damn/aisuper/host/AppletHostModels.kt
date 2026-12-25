@@ -24,7 +24,9 @@ data class AppletHostState(
     val supportsDragAndDrop: Boolean = false,
     val statusMessage: String? = null,
     /** null = MCP server not supported on this platform. */
-    val mcp: McpUiState? = null
+    val mcp: McpUiState? = null,
+    /** AI editing, creating applets, and folder/zip conversion are available. */
+    val canEditApplets: Boolean = false
 )
 
 data class McpUiState(val enabled: Boolean, val running: Boolean = false, val url: String? = null)
@@ -39,4 +41,12 @@ interface AppletHostActions {
     fun reloadActiveApplet() {}
     fun clearStatusMessage() {}
     fun setMcpEnabled(enabled: Boolean) {}
+
+    /** Opens the AI chat for [entry], or for the running applet when null. */
+    fun editWithAi(entry: AppletEntry? = null) {}
+    fun createAppletWithAi(name: String) {}
+
+    /** Packs a folder applet into a zip, or unpacks a zip applet into a folder. */
+    fun togglePacked(entry: AppletEntry) {}
+    fun restoreBackup(entry: AppletEntry) {}
 }

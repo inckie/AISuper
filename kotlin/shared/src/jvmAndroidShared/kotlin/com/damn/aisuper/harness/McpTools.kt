@@ -8,6 +8,8 @@ import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.storage.StorageScope
 import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.LogEntry
+import com.damn.aisuper.util.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,9 +48,22 @@ class HarnessSurface(
     private val server: McpServer
 ) {
 
+    /** A broken applet must not take the host down: an uncaught exception here would crash the Android app. */
+    private fun launchLogged(what: String, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("Harness", throwable = e) { "$what failed: ${e.message}" }
+            }
+        }
+    }
+
     @RpcMethod(name = "applet_reload", description = "Reloads the current applet from disk")
     fun appletReload(): String {
-        scope.launch { applet.loadApplet("applet.json") }
+        launchLogged("reload") { applet.loadApplet(server.entryPath) }
         return "Reload triggered"
     }
 
@@ -56,7 +71,7 @@ class HarnessSurface(
     fun featureLaunch(
         @RpcParam(name = "featureId", description = "ID of the feature to launch") featureId: String
     ): String {
-        scope.launch { applet.launchFeature(featureId) }
+        launchLogged("launch $featureId") { applet.launchFeature(featureId) }
         return "Launch triggered"
     }
 
@@ -65,7 +80,7 @@ class HarnessSurface(
         @RpcParam(name = "action", description = "Action name") action: String,
         @RpcParam(name = "args", description = "Action arguments", required = false, type = "array") args: JsonArray? = null
     ): String {
-        scope.launch { applet.handleAction(action, args ?: JsonArray(emptyList())) }
+        launchLogged("action $action") { applet.handleAction(action, args ?: JsonArray(emptyList())) }
         return "Action sent"
     }
 
@@ -165,6 +180,19 @@ class HarnessSurface(
     ): String {
         server.fs.write(path, content.encodeToByteArray())
         return "File written"
+    }
+
+    @RpcMethod(name = "file_edit", description = "Replaces one exact, unique text fragment in a file; cheaper than rewriting the whole file")
+    fun fileEdit(
+        @RpcParam(name = "path", description = "File path") path: String,
+        @RpcParam(name = "oldText", description = "Exact text to replace; must occur exactly once") oldText: String,
+        @RpcParam(name = "newText", description = "Replacement text") newText: String
+    ): String {
+        val content = fileRead(path)
+        val at = content.indexOf(oldText)
+        require(oldText.isNotEmpty() && at >= 0) { "oldText not found in $path" }
+        require(content.indexOf(oldText, at + 1) < 0) { "oldText occurs more than once in $path; include more context" }
+        return fileWrite(path, content.replaceRange(at, at + oldText.length, newText))
     }
 
     @RpcMethod(name = "file_delete", description = "Deletes a file in the applet directory")

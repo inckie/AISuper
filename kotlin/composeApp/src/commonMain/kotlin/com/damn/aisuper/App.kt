@@ -162,6 +162,7 @@ fun App(
                     canPinShortcut = hostState.canPinHomeScreenShortcut,
                     onOpenPicker = onOpenPicker,
                     onReload = { hostActions.reloadActiveApplet() },
+                    onOpenAi = if (hostState.canEditApplets) ({ hostActions.editWithAi() }) else null,
                     onPinShortcut = {
                         hostActions.pinShortcutToHomeScreen(
                             entry = activeSession.entry,

@@ -48,6 +48,7 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `file_list` | `path` | Lists files in the applet directory. |
 | `file_read` | `path` | Reads a file from the applet directory (returned as plain text). |
 | `file_write` | `path`, `content` | Writes/Overwrites a file in the applet directory (in memory on Android until `fs_commit`). |
+| `file_edit` | `path`, `oldText`, `newText` | Replaces one exact, unique text fragment; cheaper than rewriting the file. |
 | `file_delete` | `path` | Deletes a file in the applet directory (in memory on Android until `fs_commit`). |
 | `fs_status` | None | Android overlay only: uncommitted changes as `{path: added/modified/deleted}`, like `git status`. |
 | `fs_commit` | None | Android overlay only: writes all in-memory changes to the applet folder on disk and clears the overlay. |
@@ -136,6 +137,17 @@ The Android harness wraps the applet folder in an `OverlayFs` (see [[src:interna
 1. Turn on the MCP server switch, open the applet folder, copy the URL (or `adb forward`).
 2. `file_write` edits, `applet_reload`, `logs_tail`, `screenshot_take`.
 3. `fs_status`, then `fs_commit` (keep) or `fs_discard` (revert).
+
+## 10. Android: built-in AI agent
+
+The **AI** button in the running applet's status bar (also **⋮ > Edit with AI** and **+ New** on the home screen) opens a chat with an in-app agent ([[src:internals/ai-agent]]). It calls any OpenAI-compatible provider (Google Gemini by default; providers, API keys and models are managed under **Settings** in the chat, stored encrypted) and uses the same harness tools in-process, so the MCP switch can stay off.
+
+- Edits go to the same in-memory overlay as section 9. The user saves them with **Commit** (folder) or **Repack zip**, or drops them with **Discard**; leaving the applet with unsaved changes asks first.
+- Zip applets work too, through [[src:internals/zip-fs]]: a commit repacks the archive once and first stores the old one under `applet_backups/` in app storage (last 10 per applet, **⋮ > Restore backup**).
+- **+ New** writes a starter folder applet. Only for applets created in the current session can the agent commit by itself, call `action_send` and read `values_get`; for existing applets it never sees live values or storage, because they may hold private data.
+- JSON edits that do not parse, or that nest scrollables, are rejected before they reach the overlay.
+- The agent reads these knowledge base articles and the widgets sample through `docs_read`; `:androidApp` bundles them as assets.
+- **⋮ > Pack to zip / Unpack to folder** converts an applet in the applets directory ([[src:internals/applet-packaging]]).
 
 **Gotchas:**
 - The APK must be signed with the same key as the installed app (keystore from `kotlin/local.properties`: `keystore_path`, `keystore_password`, `key_alias`, `key_password`, used for both debug and release), otherwise `adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.

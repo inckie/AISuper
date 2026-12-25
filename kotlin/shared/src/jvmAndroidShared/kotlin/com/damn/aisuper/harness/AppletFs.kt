@@ -23,6 +23,22 @@ interface AppletFs {
     /** @return true if the file existed. */
     fun delete(path: String): Boolean
 
+    /** Deletes [dir] with everything in it. */
+    fun deleteDir(dir: String): Unit = throw UnsupportedOperationException("Cannot delete folders here")
+
+    /** Persists a batch of changes (path -> new bytes, null = delete). */
+    fun applyChanges(changes: Map<String, ByteArray?>) =
+        changes.forEach { (path, bytes) -> if (bytes == null) delete(path) else write(path, bytes) }
+
+    /** Every file under [dir], keyed by path relative to [dir]. */
+    fun readAll(dir: String): Map<String, ByteArray> = buildMap {
+        for (entry in list(dir)) {
+            val path = if (dir.isEmpty()) entry.name else "$dir/${entry.name}"
+            if (entry.isDirectory) readAll(path).forEach { (rest, bytes) -> put("${entry.name}/$rest", bytes) }
+            else put(entry.name, read(path) ?: error("Unable to read $path"))
+        }
+    }
+
     companion object {
         /** Normalizes [path] and rejects anything that escapes the applet root. */
         fun normalize(path: String): String {
@@ -49,4 +65,9 @@ class DirFs(private val root: File) : AppletFs {
     }
 
     override fun delete(path: String): Boolean = file(path).let { it.isFile && it.delete() }
+
+    override fun deleteDir(dir: String) {
+        require(AppletFs.normalize(dir).isNotEmpty()) { "Refusing to delete the root folder" }
+        check(file(dir).deleteRecursively()) { "Unable to delete $dir" }
+    }
 }

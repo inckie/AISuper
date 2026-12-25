@@ -61,6 +61,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Applet reference for the in-app AI agent: knowledge base articles, sample applets, script API types
+    sourceSets.getByName("main").assets.directories.addAll(
+        listOf("../../.agents/knowledge", "../../.agents/sample-applets", "../../modules-ts/types")
+    )
 }
 
 val samsungHealthAar = (findProperty("samsungHealthAarPath")?.toString()

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.damn.aisuper.harness.AppletFs
+import com.damn.aisuper.harness.DirFs
+import com.damn.aisuper.harness.SafTreeFs
 import java.io.File
 import java.io.FileNotFoundException
 import androidx.core.net.toUri
@@ -67,6 +70,12 @@ object AndroidAppletScanner {
             remove(KEY_DEFAULT_TREE_URI)
             }
     }
+
+    /** The applets directory as a writable file tree. */
+    fun appletsRoot(context: Context): AppletFs =
+        getDefaultDirectoryTreeUri(context)
+            ?.let { SafTreeFs(context.applicationContext, it, DocumentsContract.getTreeDocumentId(it)) }
+            ?: DirFs(getDefaultLocalAppletsDir(context))
 
     fun scanDefaultDirectory(context: Context): List<AppletEntry> {
         val treeUri = getDefaultDirectoryTreeUri(context)
@@ -167,15 +176,16 @@ object AndroidAppletScanner {
     }
 
     fun resolvePickedDocumentUri(context: Context, uri: Uri): ResolvedApplet {
-        val hasPersisted = try {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+        fun persist(flags: Int) = try {
+            context.contentResolver.takePersistableUriPermission(uri, flags)
             true
         } catch (_: SecurityException) {
-            context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+            false
         }
+        // write: repacking after AI edits
+        val hasPersisted = persist(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) ||
+            persist(Intent.FLAG_GRANT_READ_URI_PERMISSION) ||
+            context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
 
         val displayName = queryDisplayName(context, uri) ?: "applet.zip"
         val tempFile = File(context.cacheDir, "picked_${uri.toString().hashCode().toUInt()}.zip")

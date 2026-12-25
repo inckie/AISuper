@@ -1,0 +1,130 @@
+package com.damn.aisuper.ai
+
+import com.damn.aisuper.engine.createAppJSEngine
+import com.damn.aisuper.harness.AppletPackaging
+import com.damn.aisuper.harness.DirFs
+import com.damn.aisuper.harness.McpServer
+import com.damn.aisuper.harness.OverlayFs
+import com.damn.aisuper.runtime.Applet
+import com.damn.aisuper.util.LogBufferSink
+import com.damn.aisuper.util.Logger
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.header
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AiAgentTest {
+    private fun call(id: String, name: String, args: String) =
+        """{"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"$id","type":"function","extra_content":{"google":{"thought_signature":"sig-$id"}},"function":{"name":"$name","arguments":${JsonPrimitive(args)}}}]}}]}"""
+
+    /** Runs one request against a scripted provider; returns the request bodies it received. */
+    private fun run(isNew: Boolean, replies: List<Pair<HttpStatusCode, String>>, check: (AiAgent, File) -> Unit): List<JsonObject> {
+        val dir = createTempDirectory().toFile()
+        val requests = mutableListOf<JsonObject>()
+        val http = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
+            routing {
+                post("/v1/chat/completions") {
+                    assertEquals("Bearer secret", call.request.header("Authorization"))
+                    requests += Json.parseToJsonElement(call.receiveText()).jsonObject
+                    val (status, body) = replies[requests.size - 1]
+                    call.respondText(body, ContentType.Application.Json, status)
+                }
+            }
+        }.start(wait = false)
+        val logs = LogBufferSink().also { Logger.addSink(it) }
+        try {
+            val folder = File(dir, AppletPackaging(DirFs(dir)).create("Test"))
+            val overlay = OverlayFs(DirFs(folder))
+            val applet = Applet({ createAppJSEngine("test") }, overlay)
+            val agent = AiAgent(McpServer(applet, logBuffer = logs, fs = overlay), overlay, logs, isNew, listOf("doc.md")) { "docs" }
+            runBlocking {
+                val port = http.engine.resolvedConnectors().first().port
+                agent.send("make it", AiProvider("Fake", "http://127.0.0.1:$port/v1/", "secret", "m"))
+            }
+            check(agent, folder)
+        } finally {
+            Logger.removeSink(logs)
+            http.stop(0, 0)
+            dir.deleteRecursively()
+        }
+        return requests
+    }
+
+    private fun JsonObject.toolResults() = this["messages"]!!.jsonArray.map { it.jsonObject }
+        .filter { it["role"]!!.jsonPrimitive.content == "tool" }.map { it["content"]!!.jsonPrimitive.content }
+
+    private fun JsonObject.toolNames() = this["tools"]!!.jsonArray
+        .map { it.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content }
+
+    @Test
+    fun editsRunInMemoryAndSignaturesAreEchoed() {
+        val nested = """{"layout":{"type":"Column","isScrollable":true,"children":[{"type":"Column","isScrollable":true}]}}"""
+        val requests = run(
+            isNew = false,
+            replies = listOf(
+                HttpStatusCode.TooManyRequests to """[{"error":{"message":"slow down","details":[{"retryDelay":"0.5s"}]}}]""",
+                HttpStatusCode.OK to call("1", "file_write", """{"path":"files/main_script.js","content":"function initialize() { nope(); }"}"""),
+                HttpStatusCode.OK to call("2", "applet_reload", "{}"),
+                HttpStatusCode.OK to call("3", "file_write", """{"path":"files/main_layout.json","content":${JsonPrimitive(nested)}}"""),
+                HttpStatusCode.OK to call("4", "file_edit", """{"path":"files/main_script.js","oldText":"nope()","newText":"setValue('message', 'hi')"}"""),
+                HttpStatusCode.OK to call("5", "applet_reload", "{}"),
+                HttpStatusCode.OK to call("6", "fs_commit", "{}"),
+                HttpStatusCode.OK to """{"choices":[{"message":{"role":"assistant","content":"Done"}}]}"""
+            )
+        ) { agent, folder ->
+            assertEquals(AiMessage(AiMessage.Role.ASSISTANT, "Done"), agent.messages.value.last())
+            assertNull(agent.status.value)
+            assertEquals(mapOf("files/main_script.js" to "modified"), agent.overlay.status())
+            assertTrue("setValue('message', 'hi')" in agent.overlay.read("files/main_script.js")!!.decodeToString())
+            assertTrue("New applet" in File(folder, "files/main_script.js").readText()) // disk untouched
+        }
+        assertTrue("sig-1" in requests[2].toString())
+        val results = requests.last().toolResults()
+        assertTrue("nope" in results[1], results[1])
+        assertTrue("was not changed" in results[2], results[2])
+        assertTrue("No errors" in results[4], results[4])
+        assertTrue("unknown tool" in results[5], results[5])
+        assertTrue(requests[0].toolNames().none { it in setOf("fs_commit", "values_get", "storage_get", "adb_shell_input") })
+        assertTrue("docs_read" in requests[0].toolNames())
+    }
+
+    @Test
+    fun newAppletCanCommitAndBrokenManifestIsReported() {
+        val requests = run(
+            isNew = true,
+            replies = listOf(
+                HttpStatusCode.OK to call("1", "file_write", """{"path":"applet.json","content":"{\"id\":\"x\"}"}"""),
+                HttpStatusCode.OK to call("2", "applet_reload", "{}"),
+                HttpStatusCode.OK to call("3", "fs_commit", "{}"),
+                HttpStatusCode.BadRequest to """{"error":{"message":"nope"}}"""
+            )
+        ) { agent, folder ->
+            assertEquals(AiMessage(AiMessage.Role.ERROR, "HTTP 400: nope"), agent.messages.value.last())
+            assertEquals("""{"id":"x"}""", File(folder, "applet.json").readText())
+            assertEquals(0, agent.overlay.changeCount())
+        }
+        val results = requests.last().toolResults()
+        assertTrue("Errors" in results[1], results[1])
+        assertEquals("Committed 1 change(s)", results[2]) // tools survive a failed reload
+        assertNotNull(requests[0].toolNames().find { it == "action_send" })
+    }
+}

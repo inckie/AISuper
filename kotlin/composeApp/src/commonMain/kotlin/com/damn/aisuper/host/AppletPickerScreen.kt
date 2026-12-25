@@ -19,22 +19,32 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +72,16 @@ fun AppletPickerScreen(
     onCloseActive: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var showNewDialog by remember { mutableStateOf(false) }
+    if (showNewDialog) {
+        NewAppletDialog(
+            onDismiss = { showNewDialog = false },
+            onCreate = { name ->
+                showNewDialog = false
+                hostActions.createAppletWithAi(name)
+            }
+        )
+    }
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -144,6 +164,14 @@ fun AppletPickerScreen(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text("Refresh")
+                        }
+                        if (hostState.canEditApplets) {
+                            Button(
+                                onClick = { showNewDialog = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("+ New", maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -247,7 +275,8 @@ fun AppletPickerScreen(
                             ) { entry ->
                                 AppletEntryCard(
                                     entry = entry,
-                                    onClick = { hostActions.openApplet(entry) }
+                                    onClick = { hostActions.openApplet(entry) },
+                                    editActions = hostActions.takeIf { hostState.canEditApplets }
                                 )
                             }
                         }
@@ -335,7 +364,9 @@ private fun McpCard(mcp: McpUiState, onToggle: (Boolean) -> Unit) {
 @Composable
 private fun AppletEntryCard(
     entry: AppletEntry,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** Non-null adds a menu with AI editing and packing. */
+    editActions: AppletHostActions? = null
 ) {
     val badgeColor = badgePalette[abs(entry.id.hashCode()) % badgePalette.size]
     val initials = entry.name
@@ -415,6 +446,78 @@ private fun AppletEntryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            if (editActions != null) AppletEntryMenu(entry, editActions)
         }
     }
+}
+
+@Composable
+private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
+    val isZip = entry.sourceKind == AppletSourceKind.ZIP
+    val packLabel = if (isZip) "Unpack to folder" else "Pack to zip"
+    var expanded by remember { mutableStateOf(false) }
+    /** Title, explanation and action waiting for the user's confirmation. */
+    var confirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
+
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.width(40.dp).semantics { contentDescription = "More actions for ${entry.name}" }
+        ) { Text("\u22EE", style = MaterialTheme.typography.titleLarge) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Edit with AI") }, onClick = {
+                expanded = false
+                actions.editWithAi(entry)
+            })
+            DropdownMenuItem(text = { Text(packLabel) }, onClick = {
+                expanded = false
+                confirm = Triple(
+                    packLabel,
+                    (if (isZip) "The zip is replaced by a folder; a backup of the zip is kept. "
+                    else "The folder is replaced by a zip with the same files. ") +
+                        "Home screen shortcuts and widgets of this applet have to be added again."
+                ) { actions.togglePacked(entry) }
+            })
+            if (isZip) DropdownMenuItem(text = { Text("Restore backup") }, onClick = {
+                expanded = false
+                confirm = Triple(
+                    "Restore backup",
+                    "The zip goes back to its state before the last repack. The current version is kept as a backup."
+                ) { actions.restoreBackup(entry) }
+            })
+        }
+    }
+
+    confirm?.let { (title, text, action) ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(title) },
+            text = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    action()
+                }) { Text(title) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun NewAppletDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New applet") },
+        text = {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
+        },
+        confirmButton = {
+            TextButton(onClick = { onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
