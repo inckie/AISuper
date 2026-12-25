@@ -40,6 +40,7 @@ import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
 import com.damn.aisuper.host.AppletPickerScreen
 import com.damn.aisuper.host.AppletStatusBar
+import com.damn.aisuper.host.SettingsScreen
 import com.damn.aisuper.layout.StyleSheet
 import com.damn.aisuper.layout.frontend.LayoutFrontend
 import com.damn.aisuper.layout.frontend.material3.Material3FrontendTheme
@@ -62,7 +63,11 @@ fun App(
     showPicker: Boolean = activeSession == null,
     onOpenPicker: () -> Unit = {},
     onClosePicker: () -> Unit = {},
-    onCloseApplet: () -> Unit = {}
+    onCloseApplet: () -> Unit = {},
+    showSettings: Boolean = false,
+    onShowSettings: (Boolean) -> Unit = {},
+    /** Settings that exist only on this platform. */
+    platformSettings: (@Composable () -> Unit)? = null
 ) {
     val applet = remember(activeSession?.sessionKey, activeSession?.providedApplet) {
         if (activeSession == null) {
@@ -135,6 +140,13 @@ fun App(
         }
     }
 
+    if (showSettings) {
+        MaterialTheme {
+            SettingsScreen(hostState, hostActions, onClose = { onShowSettings(false) }, platformSettings = platformSettings)
+        }
+        return
+    }
+
     if (activeSession == null || applet == null || showPicker) {
         MaterialTheme {
             AppletPickerScreen(
@@ -142,7 +154,8 @@ fun App(
                 hostActions = hostActions,
                 activeAppletName = activeSession?.let { currentManifest?.name ?: it.entry.name },
                 onResumeActive = if (activeSession != null) onClosePicker else null,
-                onCloseActive = if (activeSession != null) onCloseApplet else null
+                onCloseActive = if (activeSession != null) onCloseApplet else null,
+                onOpenSettings = { onShowSettings(true) }
             )
         }
         return

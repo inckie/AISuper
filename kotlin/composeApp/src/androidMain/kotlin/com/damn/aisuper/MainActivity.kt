@@ -14,11 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
@@ -27,7 +25,8 @@ import com.damn.aisuper.ai.AiAgent
 import com.damn.aisuper.ai.AiChatScreen
 import com.damn.aisuper.ai.AiMessage
 import com.damn.aisuper.ai.AiProvider
-import com.damn.aisuper.ai.AiSettingsScreen
+import com.damn.aisuper.ai.AiProviderSettings
+import com.damn.aisuper.ai.AiSettings
 import com.damn.aisuper.ai.AiSettingsStore
 import com.damn.aisuper.applet.AndroidAppletScanner
 import com.damn.aisuper.applet.AndroidShortcutHelper
@@ -59,6 +58,9 @@ class MainActivity : ComponentActivity() {
     private var agent by mutableStateOf<AiAgent?>(null)
     private var agentJob: Job? = null
     private var showAi by mutableStateOf(false)
+    private var showSettings by mutableStateOf(false)
+    private val aiSettings by lazy { mutableStateOf(aiSettingsStore.load()) }
+    private var saveAiSettingsJob: Job? = null
     private var askRepack by mutableStateOf(false)
     /** What to do once the user decided about uncommitted changes. */
     private var pendingLeave by mutableStateOf<(() -> Unit)?>(null)
@@ -286,6 +288,9 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = showPicker && activeSession != null) {
                 showPicker = false
             }
+            BackHandler(enabled = showSettings) {
+                showSettings = false
+            }
 
             App(
                 activeSession = activeSession,
@@ -307,7 +312,13 @@ class MainActivity : ComponentActivity() {
                         activeSession = null
                         showPicker = true
                     }
-                }
+                },
+                showSettings = showSettings,
+                onShowSettings = {
+                    refreshMcpState()
+                    showSettings = it
+                },
+                platformSettings = { AiProviderSettings(aiSettings.value, onChange = ::updateAiSettings) }
             )
 
             AiOverlay()
@@ -404,34 +415,25 @@ class MainActivity : ComponentActivity() {
         val session = activeSession
         val isZip = session?.entry?.sourceKind == AppletSourceKind.ZIP
         MaterialTheme {
-            if (showAi && currentAgent != null && session != null) {
-                var showSettings by remember { mutableStateOf(false) }
-                var settings by remember { mutableStateOf(aiSettingsStore.load()) }
-                LaunchedEffect(settings) {
-                    delay(300) // typing
-                    withContext(Dispatchers.IO) { aiSettingsStore.save(settings) }
-                }
-                BackHandler { if (showSettings) showSettings = false else showAi = false }
-                if (showSettings) {
-                    AiSettingsScreen(settings, onChange = { settings = it }, onClose = { showSettings = false })
-                } else {
-                    AiChatScreen(
-                        agent = currentAgent,
-                        title = session.entry.name,
-                        provider = settings.provider,
-                        commitLabel = if (isZip) "Repack zip" else "Commit",
-                        onSend = { text -> settings.provider?.let { runAgent(currentAgent, text, it, isZip) } },
-                        onStop = { agentJob?.cancel() },
-                        onCommit = { commitChanges() },
-                        onDiscard = {
-                            currentAgent.overlay.discard()
-                            currentAgent.note("The user discarded all uncommitted changes")
-                            hostActions.reloadActiveApplet()
-                        },
-                        onOpenSettings = { showSettings = true },
-                        onClose = { showAi = false }
-                    )
-                }
+            if (showAi && !showSettings && currentAgent != null && session != null) {
+                BackHandler { showAi = false }
+                val provider = aiSettings.value.provider
+                AiChatScreen(
+                    agent = currentAgent,
+                    title = session.entry.name,
+                    provider = provider,
+                    commitLabel = if (isZip) "Repack zip" else "Commit",
+                    onSend = { text -> provider?.let { runAgent(currentAgent, text, it, isZip) } },
+                    onStop = { agentJob?.cancel() },
+                    onCommit = { commitChanges() },
+                    onDiscard = {
+                        currentAgent.overlay.discard()
+                        currentAgent.note("The user discarded all uncommitted changes")
+                        hostActions.reloadActiveApplet()
+                    },
+                    onOpenSettings = { showSettings = true },
+                    onClose = { showAi = false }
+                )
             }
 
             if (askRepack && session != null) {
@@ -472,6 +474,15 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+    }
+
+    private fun updateAiSettings(settings: AiSettings) {
+        aiSettings.value = settings
+        saveAiSettingsJob?.cancel()
+        saveAiSettingsJob = lifecycleScope.launch {
+            delay(300) // typing
+            withContext(Dispatchers.IO) { aiSettingsStore.save(settings) }
         }
     }
 

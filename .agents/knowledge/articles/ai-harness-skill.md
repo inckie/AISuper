@@ -21,7 +21,7 @@ This skill enables a "strong" AI model to develop, test, and debug AISuper apple
 
 **Desktop (JVM):** the app starts an MCP server on port 8081 (default) when launched with the `--mcp-server` flag. It listens on all network interfaces (`0.0.0.0`). Edits via `file_write` go straight to the applet folder on disk.
 
-**Android (debug and release builds):** turn on the **MCP server** switch on the applet selection (home) screen. It is off by default and the setting is remembered. While the switch is on, the server starts whenever a *folder* applet (SAF folder or local directory) is opened, and stops when that applet is closed or the switch is turned off. Zip applets are not supported. Turning the switch on while an applet is already open takes effect the next time a folder applet is opened. The switch card shows the URL with the phone's IP (e.g. `http://192.168.1.23:8081/sse`) and a Copy button once the server is running. There is no authentication: while it is on, anyone on the same network can read and edit applet files.
+**Android (debug and release builds):** turn on the **MCP server** switch in **Settings** (opened from the applet list). It is off by default and the setting is remembered. While the switch is on, the server starts whenever a *folder* applet (SAF folder or local directory) is opened, and stops when that applet is closed or the switch is turned off. Zip applets are not supported. Turning the switch on while an applet is already open takes effect the next time a folder applet is opened. The switch card shows the URL with the phone's IP (e.g. `http://192.168.1.23:8081/sse`) and a Copy button once the server is running. There is no authentication: while it is on, anyone on the same network can read and edit applet files.
 
 Connect over Wi-Fi with the shown URL, or over USB with:
 ```
@@ -140,7 +140,7 @@ The Android harness wraps the applet folder in an `OverlayFs` (see [[src:interna
 
 ## 10. Android: built-in AI agent
 
-The **AI** button in the running applet's status bar (also **⋮ > Edit with AI** and **+ New** on the home screen) opens a chat with an in-app agent ([[src:internals/ai-agent]]). It calls any OpenAI-compatible provider (Google Gemini by default; providers, API keys and models are managed under **Settings** in the chat, stored encrypted) and uses the same harness tools in-process, so the MCP switch can stay off.
+The **AI** button in the running applet's status bar (also **⋮ > Edit with AI** and **+ New** on the home screen) opens a chat with an in-app agent ([[src:internals/ai-agent]]). It calls any OpenAI-compatible provider (Google Gemini by default; providers, API keys and models are managed in **Settings**, opened from the applet list or the chat, stored encrypted) and uses the same harness tools in-process, so the MCP switch can stay off.
 
 - Edits go to the same in-memory overlay as section 9. The user saves them with **Commit** (folder) or **Repack zip**, or drops them with **Discard**; leaving the applet with unsaved changes asks first.
 - Zip applets work too, through [[src:internals/zip-fs]]: a commit repacks the archive once and first stores the old one under `applet_backups/` in app storage (last 10 per applet, **⋮ > Restore backup**).

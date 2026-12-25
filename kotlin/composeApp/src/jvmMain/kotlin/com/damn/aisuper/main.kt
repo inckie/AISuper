@@ -87,6 +87,7 @@ fun main(args: Array<String>) = application {
         )
     }
     var showPicker by remember { mutableStateOf(activeSession == null) }
+    var showSettings by remember { mutableStateOf(false) }
     var hostState by remember {
         mutableStateOf(
             AppletHostState(
@@ -449,7 +450,9 @@ fun main(args: Array<String>) = application {
             onCloseApplet = {
                 activeSession = null
                 showPicker = true
-            }
+            },
+            showSettings = showSettings,
+            onShowSettings = { showSettings = it }
         )
     }
 }

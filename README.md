@@ -174,8 +174,8 @@ my-custom-applet/                <-- Root of the ZIP or Directory
 
 ### Default Applets Directory & Picker
 When launched without arguments, AISuper scans the configured default applets directory for folder applets and `.zip` archives and displays the **Applet Picker**:
-- **JVM Desktop**: Defaults to `~/.aisuper/applets` (configurable via **Change Folder** in the picker, saved in `~/.aisuper/aisuper_host.properties`). You can also browse for an external folder/`.zip`/`applet.json`, or drag and drop directly onto the window.
-- **Android**: Defaults to `App Storage / applets` (`/sdcard/Android/data/com.damn.aisuper.androidapp/files/applets`), or any user-selected folder via **Change Folder** (Android Storage Access Framework). You can also browse external folders or `.zip` archives.
+- **JVM Desktop**: Defaults to `~/.aisuper/applets` (configurable in **Settings** in the picker, saved in `~/.aisuper/aisuper_host.properties`). You can also browse for an external folder/`.zip`/`applet.json`, or drag and drop directly onto the window.
+- **Android**: Defaults to `App Storage / applets` (`/sdcard/Android/data/com.damn.aisuper.androidapp/files/applets`), or any user-selected folder in **Settings** (Android Storage Access Framework). You can also browse external folders or `.zip` archives.
 - **Running Status Bar**: While an applet is running, a top status bar provides quick access to **☰ Applets** (reopen picker while keeping the running applet alive), **↻** (reload), and on Android **AI** (see below) and **+ Home** to pin a home screen shortcut (and register a dynamic launcher shortcut).
 - **AI editing (Android)**: **AI** in the status bar, or **+ New** in the picker, opens a chat that edits or creates applets on the device through any OpenAI-compatible API (Google Gemini by default, bring your own key). Edits run from memory until you commit them to the folder or repack the zip (a backup is kept). The **⋮** menu also packs and unpacks applets.
 

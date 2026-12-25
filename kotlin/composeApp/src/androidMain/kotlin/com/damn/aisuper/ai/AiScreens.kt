@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -191,7 +189,7 @@ private fun MessageRow(message: AiMessage) {
 }
 
 @Composable
-fun AiSettingsScreen(settings: AiSettings, onChange: (AiSettings) -> Unit, onClose: () -> Unit) {
+fun AiProviderSettings(settings: AiSettings, onChange: (AiSettings) -> Unit) {
     val scope = rememberCoroutineScope()
     var error by remember(settings.selected) { mutableStateOf<String?>(null) }
     var loading by remember(settings.selected) { mutableStateOf(false) }
@@ -201,95 +199,86 @@ fun AiSettingsScreen(settings: AiSettings, onChange: (AiSettings) -> Unit, onClo
     fun update(index: Int, change: (AiProvider) -> AiProvider) =
         onChange(latest.copy(providers = latest.providers.mapIndexed { i, p -> if (i == index) change(p) else p }))
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Header("AI settings", closeLabel = "Done", onClose = onClose)
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        settings.providers.forEachIndexed { index, provider ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onChange(settings.copy(selected = index)) },
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Providers", style = MaterialTheme.typography.titleSmall)
-                settings.providers.forEachIndexed { index, provider ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onChange(settings.copy(selected = index)) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = index == settings.selected, onClick = null, modifier = Modifier.padding(8.dp))
-                        Column {
-                            Text(provider.name.ifBlank { "Unnamed" })
-                            Text(
-                                provider.model.ifBlank { "No model selected" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                OutlinedButton(onClick = {
-                    onChange(AiSettings(settings.providers + AiProvider("New provider", "https://"), settings.providers.size))
-                }) { Text("+ Add provider") }
-
-                val index = settings.selected
-                val provider = settings.provider ?: return@Column
-                HorizontalDivider()
-                Field("Name", provider.name) { text -> update(index) { it.copy(name = text) } }
-                Field("Base URL (OpenAI-compatible)", provider.baseUrl) { text -> update(index) { it.copy(baseUrl = text) } }
-                Field("API key", provider.apiKey, secret = true) { text -> update(index) { it.copy(apiKey = text) } }
-                Text(
-                    "Stored encrypted on this device." +
-                        if ("googleapis.com" in provider.baseUrl) " Get a free key at aistudio.google.com/apikey." else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Field("Model", provider.model) { text -> update(index) { it.copy(model = text) } }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        enabled = !loading,
-                        onClick = {
-                            loading = true
-                            error = null
-                            scope.launch {
-                                try {
-                                    val models = AiClient.listModels(provider)
-                                    update(index) { it.copy(models = models) }
-                                    choosing = true
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    error = e.message ?: e.toString()
-                                } finally {
-                                    loading = false
-                                }
-                            }
-                        }
-                    ) { Text(if (loading) "Loading…" else "Load models") }
-                    if (provider.models.isNotEmpty()) {
-                        TextButton(onClick = { choosing = !choosing }) {
-                            Text(if (choosing) "Hide list" else "Choose from ${provider.models.size}")
-                        }
-                    }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                if (choosing) {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
-                        items(provider.models) { model ->
-                            Text(
-                                model,
-                                fontWeight = if (model == provider.model) FontWeight.Bold else null,
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    update(index) { it.copy(model = model) }
-                                    choosing = false
-                                }.padding(12.dp)
-                            )
-                        }
-                    }
-                }
-                if (settings.providers.size > 1) {
-                    TextButton(onClick = {
-                        onChange(AiSettings(settings.providers - provider, 0))
-                    }) { Text("Remove ${provider.name}", color = MaterialTheme.colorScheme.error) }
+                RadioButton(selected = index == settings.selected, onClick = null, modifier = Modifier.padding(8.dp))
+                Column {
+                    Text(provider.name.ifBlank { "Unnamed" })
+                    Text(
+                        provider.model.ifBlank { "No model selected" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
+        }
+        OutlinedButton(onClick = {
+            onChange(AiSettings(settings.providers + AiProvider("New provider", "https://"), settings.providers.size))
+        }) { Text("+ Add provider") }
+
+        val index = settings.selected
+        val provider = settings.provider ?: return@Column
+        HorizontalDivider()
+        Field("Name", provider.name) { text -> update(index) { it.copy(name = text) } }
+        Field("Base URL (OpenAI-compatible)", provider.baseUrl) { text -> update(index) { it.copy(baseUrl = text) } }
+        Field("API key", provider.apiKey, secret = true) { text -> update(index) { it.copy(apiKey = text) } }
+        Text(
+            "Stored encrypted on this device." +
+                if ("googleapis.com" in provider.baseUrl) " Get a free key at aistudio.google.com/apikey." else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Field("Model", provider.model) { text -> update(index) { it.copy(model = text) } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
+                enabled = !loading,
+                onClick = {
+                    loading = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val models = AiClient.listModels(provider)
+                            update(index) { it.copy(models = models) }
+                            choosing = true
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.message ?: e.toString()
+                        } finally {
+                            loading = false
+                        }
+                    }
+                }
+            ) { Text(if (loading) "Loading…" else "Load models") }
+            if (provider.models.isNotEmpty()) {
+                TextButton(onClick = { choosing = !choosing }) {
+                    Text(if (choosing) "Hide list" else "Choose from ${provider.models.size}")
+                }
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (choosing) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                items(provider.models) { model ->
+                    Text(
+                        model,
+                        fontWeight = if (model == provider.model) FontWeight.Bold else null,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            update(index) { it.copy(model = model) }
+                            choosing = false
+                        }.padding(12.dp)
+                    )
+                }
+            }
+        }
+        if (settings.providers.size > 1) {
+            TextButton(onClick = {
+                onChange(AiSettings(settings.providers - provider, 0))
+            }) { Text("Remove ${provider.name}", color = MaterialTheme.colorScheme.error) }
         }
     }
 }
