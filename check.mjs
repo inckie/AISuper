@@ -3,13 +3,14 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
 const gradlew = process.platform === "win32" ? ".\\gradlew.bat" : "./gradlew";
-const jvmTests = [":shared", ":composeApp", ":applet-provider", ":rpc-core"].map((m) => `${m}:jvmTest`).join(" ") + " :server:test";
+const jvmTests = [":shared", ":composeApp", ":applet-provider", ":rpc-core"].map((m) => `${m}:jvmTest`).join(" ") + " :server:test :composeApp:testAndroidHostTest";
 const installed = (dir) => (existsSync(`${dir}/node_modules`) ? "" : "npm ci && ");
 
 const checks = [
   ["JVM tests", "kotlin", `${gradlew} ${jvmTests} --continue --console=plain`],
   ["JS modules: types and tests", "modules-ts", `${installed("modules-ts")}npm run typecheck && npm test`],
   ["Web client: types and tests", "client-react", `${installed("client-react")}npm run typecheck && npm test`],
+  ["TinyJS storage", "tinyjs-app", "node --test tests/*.test.mjs"],
   ["Template copies are current", "modules-ts", "node scripts/sync-template.mjs --check"],
 ];
 

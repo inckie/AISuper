@@ -208,4 +208,56 @@ class AiAgentTest {
         assertTrue("not saved" in results[3], results[3]) // tools survive a failed reload
         assertNotNull(requests[0].toolNames().find { it == "action_send" })
     }
+
+    /** The tools must see what the scripts see: the same keys, and no data of other applets. */
+    @Test
+    fun storageToolsShareTheStorageOfTheScript() {
+        val files = mapOf(
+            "applet.json" to """{"id":"t","name":"T","entryFeature":"main","features":{"main":{"layout":"l.json","script":"m.js"}}}""",
+            "l.json" to """{"layout":{"type":"Column"}}""",
+            "m.js" to """
+                async function initialize() {
+                    await storagePut("applet", "text", "from script");
+                    await storagePutObject("feature", "object", { a: 1 });
+                }
+                async function read() {
+                    setValue("text", await storageGet("applet", "text"));
+                    setValue("object", await storageGetObject("feature", "object"));
+                }"""
+        )
+        val applet = Applet({ createAppJSEngine("test") }, { files.getValue(it).encodeToByteArray() })
+        val server = McpServer(applet, logBuffer = LogBufferSink(), fs = DirFs(File(".")))
+        fun tool(name: String, args: String) = runBlocking {
+            server.handleCallTool(JsonObject(mapOf("name" to JsonPrimitive(name), "arguments" to Json.parseToJsonElement(args)))).toString()
+        }
+        runBlocking { applet.loadApplet("applet.json") }
+
+        assertTrue("from script" in tool("storage_get", """{"scope":"applet","key":"text"}"""))
+        assertTrue("a" in tool("storage_get", """{"scope":"feature","key":"object"}"""))
+
+        tool("storage_set", """{"scope":"applet","key":"text","value":"from tool"}""")
+        tool("storage_set", """{"scope":"feature","key":"object","value":{"b":2}}""")
+        runBlocking { applet.handleAction("read") }
+        val values = applet.currentFeature.value!!.values.value
+        assertEquals(JsonPrimitive("from tool"), values["text"])
+        assertEquals("""{"b":2}""", values["object"].toString())
+
+        tool("storage_set", """{"scope":"module","key":"k","value":"v","module":"one"}""")
+        assertTrue("\"v\"" !in tool("storage_get", """{"scope":"module","key":"k","module":"two"}"""))
+
+        for (scope in listOf("aplet", "persistent", "")) {
+            val error = runCatching { tool("storage_set", """{"scope":"$scope","key":"text","value":"lost"}""") }.exceptionOrNull()
+            assertTrue("applet, feature, module, module.global" in error?.message.orEmpty(), "$scope: $error")
+        }
+        assertTrue("from tool" in tool("storage_get", """{"scope":"applet","key":"text"}"""))
+        assertTrue(runCatching { tool("storage_get", """{"scope":"module","key":"k"}""") }.isFailure)
+    }
+
+    @Test
+    fun toolListDescribesScopesAndLists() {
+        val tools = McpServer(Applet({ createAppJSEngine("test") }, { error("unused") }), logBuffer = LogBufferSink(), fs = DirFs(File(".")))
+            .handleListTools()["tools"]!!.jsonArray.associate { it.jsonObject["name"]!!.jsonPrimitive.content to it.jsonObject["inputSchema"]!!.jsonObject["properties"]!!.jsonObject }
+        assertEquals("""["applet","feature","module","module.global"]""", tools["storage_set"]!!["scope"]!!.jsonObject["enum"].toString())
+        assertEquals("""{"type":"string"}""", tools["action_send"]!!["args"]!!.jsonObject["items"].toString())
+    }
 }

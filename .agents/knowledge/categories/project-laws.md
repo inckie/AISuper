@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-12-25T23:05:51.391928+00:00'
 id: project-laws
-modified: '2026-12-25T23:26:49.796664+00:00'
+modified: '2026-12-25T23:40:32.251381+00:00'
 tags:
 - laws
 - constitution
@@ -34,7 +34,7 @@ A **gate** is a test that stops the change. A **rule** holds only if somebody no
 
 | Principle | Check |
 | :--- | :--- |
-| 1 | Gate, in part: `ScopedStateStorageTest` for storage scopes in Kotlin, `AppletPackagingTest` for paths in zip files. TinyJS has none |
+| 1 | Gate, in part: `ScopedStateStorageTest` for storage scopes in Kotlin, `AppletPackagingTest` for paths in zip files, `storage.test.mjs` for storage scopes in TinyJS |
 | 2 | [[law-core-contracts]], [[law-thin-renderers]], [[law-unknown-data]] and [[law-behavior-checks]] |
 | 3 | [[law-explicit-dialogs]] |
 | 4 | Rule: review |

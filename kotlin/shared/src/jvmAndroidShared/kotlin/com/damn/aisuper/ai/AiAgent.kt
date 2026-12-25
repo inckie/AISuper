@@ -354,11 +354,8 @@ class AiAgent(
         putJsonObject("function") {
             put("name", name)
             put("description", description)
-            val properties = schema["properties"]!!.jsonObject
-            // Gemini rejects an empty object schema and arrays without items
-            if (properties.isNotEmpty()) put("parameters", JsonObject(schema + ("properties" to JsonObject(properties.mapValues { (_, p) ->
-                if (p.jsonObject["type"].string() == "array") JsonObject(p.jsonObject + ("items" to buildJsonObject { put("type", "string") })) else p
-            }))))
+            // Gemini rejects an empty object schema
+            if (schema["properties"]!!.jsonObject.isNotEmpty()) put("parameters", schema)
         }
     }
 

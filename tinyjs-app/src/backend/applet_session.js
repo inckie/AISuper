@@ -191,7 +191,7 @@ export class AppletSession {
       if (msg.type === 'host_rpc') {
         const { id, method, args } = msg;
         try {
-          const result = this.handleSyncRpc(method, args);
+          const result = this.handleSyncRpc(method, args, name);
           Promise.resolve(result).then(res => {
             worker.postMessage({ type: 'host_rpc_result', id, result: res !== undefined ? res : null });
           }).catch(err => {
@@ -369,10 +369,12 @@ export class AppletSession {
     this.notifyStateChange(`launch:${featureId}`);
   }
 
-  async handleSyncRpc(method, args) {
+  /** @param moduleName The module that calls; left out for the feature script. */
+  async handleSyncRpc(method, args, moduleName) {
     const ctx = {
       appletId: this.manifest?.id || 'unknown',
-      featureId: this.currentFeatureId || 'unknown'
+      featureId: this.currentFeatureId || 'unknown',
+      moduleName
     };
 
     switch (method) {

@@ -387,10 +387,7 @@ class McpServer(
                             put("type", "object")
                             put("properties", buildJsonObject {
                                 method.parameters.forEach { param ->
-                                    put(param.name, buildJsonObject {
-                                        put("type", param.type.schemaType)
-                                        put("description", param.description)
-                                    })
+                                    put(param.name, param.toJsonSchema())
                                 }
                             })
                             put("required", buildJsonArray {

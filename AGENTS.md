@@ -12,7 +12,7 @@ Run `node check.mjs` from the root. It runs the JVM tests, the JavaScript tests,
 - Java: on Windows, set `JAVA_HOME` to `C:\Program Files\Android\Android Studio\jbr`
 - the Android SDK: `sdk.dir` in `kotlin/local.properties`, or `ANDROID_HOME`
 
-It does not cover the Android app build, `cui-app` or `tinyjs-app`. For Android code, also run `gradlew :androidApp:assembleDebug` in `kotlin`. The C++ smoke test is in `cui-app/README.md`.
+It does not cover the Android app build or `cui-app`, and covers only the storage of `tinyjs-app`. For Android code, also run `gradlew :androidApp:assembleDebug` in `kotlin`. The C++ smoke test is in `cui-app/README.md`.
 
 ## Where things are
 

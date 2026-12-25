@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-25T23:14:55.217709+00:00'
+modified: '2026-12-25T23:30:07.724563+00:00'
 tags:
 - skills
 - mcp
@@ -40,8 +40,8 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `feature_launch` | `featureId` | Navigates to a specific feature. |
 | `action_send` | `action`, `args` (array) | Triggers a JS function in the current feature. |
 | `values_get` | None | Returns all current feature state variables. |
-| `storage_get` | `scope`, `key` | Reads from `Applet`, `Feature`, or `Module` storage. |
-| `storage_set` | `scope`, `key`, `value` | Writes to storage. |
+| `storage_get` | `scope`, `key`, `persistent`, `module` | Reads a value that the running feature's script or a module saved. See section 5. |
+| `storage_set` | `scope`, `key`, `value`, `persistent`, `module` | Saves a value where the script or the module finds it. |
 | `logs_get` | `limit`, `offset`, `tagFilter` | Fetches the in-memory log buffer from start. |
 | `logs_tail` | `count`, `tagFilter` | Returns the last `count` log entries. Useful for quick status checks. |
 | `logs_since` | `timestamp`, `limit`, `tagFilter` | Returns logs after `timestamp` (ms) up to `limit`. Ideal for continuous log streaming. |
@@ -97,6 +97,11 @@ my-applet/
 
 **Persistence**:
 To use durable storage, use the functions prefixed with `persistentStorage` (e.g., `persistentStorageGetObject("feature", "key")`). Do NOT add "Persistent" to the scope name (e.g., `AppletPersistent` is invalid).
+
+**The tools `storage_get` and `storage_set`** use the same scopes and see the same values as the running feature:
+- `persistent: true` stands for the `persistentStorage` functions. Without it the tools use memory, like `storageGet`.
+- `module` and `module.global` also need the parameter `module` with the name of the module.
+- An unknown scope is an error that lists the valid ones, and nothing is written. `tools/list` gives them as `enum`.
 
 ## 7. Template and TypeScript Modules
 

@@ -68,6 +68,13 @@ class Feature(
         maxAccessibleScope = StorageScope.Feature
     )
 
+    /** What the feature script can read and write, or the module with this name. */
+    fun storage(persistent: Boolean, moduleName: String? = null): StateStorage = when {
+        moduleName != null -> moduleStorage(moduleName, persistent)
+        persistent -> featurePersistentStorage
+        else -> featureTransientStorage
+    }
+
     private fun moduleStorage(moduleName: String, persistent: Boolean): StateStorage {
         val backend = if (persistent) persistentBackend else transientBackend
         return StateStorageFactory.createScoped(

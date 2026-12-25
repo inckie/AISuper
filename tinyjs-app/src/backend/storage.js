@@ -14,7 +14,7 @@
  * - `feature`: Scoped to a specific feature (`feature:${appletId}:${featureId}:${key}`).
  * - `module`: Scoped to a feature's module (`module:${appletId}:${featureId}:${moduleName}:${key}`).
  * - `module.global`: Shared across features for a given module (`mod_global:${appletId}:${moduleName}:${key}`).
- * - `global`: Unscoped key (`global:${key}`).
+ * - Any other scope is an error, and so is a module scope in a feature script, as in the Kotlin core.
  *
  * ## Persistence
  * When configured with a file path (defaults to `${tjs.tmpDir}/aisuper_storage.json`), all persistent puts/deletes
@@ -58,52 +58,64 @@ export class StateStorage {
   }
 
   buildKey(scope, appletId, featureId, moduleName, key) {
-    switch (scope) {
+    // An id with a ":" must not reach into the keys of another applet. Ordinary ids stay as they are.
+    const [applet, feature, module] = [appletId, featureId, moduleName].map((id) => String(id ?? '').replace(/[%:]/g, encodeURIComponent));
+    const name = String(scope).trim().toLowerCase();
+    if ((name === 'module' || name === 'module.global') && !module) {
+      throw new Error(`'${name}' scope is only for modules`);
+    }
+    switch (name) {
       case 'applet':
-        return `applet:${appletId}:${key}`;
+        return `applet:${applet}:${key}`;
       case 'feature':
-        return `feature:${appletId}:${featureId}:${key}`;
+        return `feature:${applet}:${feature}:${key}`;
       case 'module':
-        return `module:${appletId}:${featureId}:${moduleName || 'default'}:${key}`;
+        return `module:${applet}:${feature}:${module}:${key}`;
       case 'module.global':
-        return `mod_global:${appletId}:${moduleName || 'default'}:${key}`;
+        return `mod_global:${applet}:${module}:${key}`;
       default:
-        return `global:${key}`;
+        throw new Error(`Invalid 'scope' value: '${scope}'. Valid scopes are: applet, feature, module, module.global`);
     }
   }
 
-  getString(isPersistent, scope, ctx, key) {
-    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
+  /**
+   * Where the key is now. Modules used to share one area named "default": a value that is still there
+   * is found until the module saves or deletes its own.
+   */
+  locate(isPersistent, scope, ctx, key) {
     const store = isPersistent ? this.persistent : this.memory;
-    const val = store.get(fullKey);
+    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
+    const oldKey = isPersistent && fullKey.startsWith('mod')
+      ? this.buildKey(scope, ctx.appletId, ctx.featureId, 'default', key)
+      : fullKey;
+    return { store, fullKey, oldKey };
+  }
+
+  getString(isPersistent, scope, ctx, key) {
+    const val = this.getObject(isPersistent, scope, ctx, key);
     return typeof val === 'string' ? val : (val != null ? JSON.stringify(val) : null);
   }
 
   putString(isPersistent, scope, ctx, key, value) {
-    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
-    const store = isPersistent ? this.persistent : this.memory;
-    store.set(fullKey, String(value));
-    if (isPersistent) this.savePersistent();
+    this.putObject(isPersistent, scope, ctx, key, String(value));
     return value;
   }
 
   delete(isPersistent, scope, ctx, key) {
-    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
-    const store = isPersistent ? this.persistent : this.memory;
-    store.delete(fullKey);
+    const { store, fullKey, oldKey } = this.locate(isPersistent, scope, ctx, key);
+    // null hides the old value, which another module may still need
+    if (oldKey !== fullKey && store.has(oldKey)) store.set(fullKey, null);
+    else store.delete(fullKey);
     if (isPersistent) this.savePersistent();
   }
 
   getObject(isPersistent, scope, ctx, key) {
-    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
-    const store = isPersistent ? this.persistent : this.memory;
-    const val = store.get(fullKey);
-    return val !== undefined ? val : null;
+    const { store, fullKey, oldKey } = this.locate(isPersistent, scope, ctx, key);
+    return store.get(store.has(fullKey) ? fullKey : oldKey) ?? null;
   }
 
   putObject(isPersistent, scope, ctx, key, value) {
-    const fullKey = this.buildKey(scope, ctx.appletId, ctx.featureId, ctx.moduleName, key);
-    const store = isPersistent ? this.persistent : this.memory;
+    const { store, fullKey } = this.locate(isPersistent, scope, ctx, key);
     store.set(fullKey, value);
     if (isPersistent) this.savePersistent();
     return value;
