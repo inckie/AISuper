@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-12-25T23:05:51.391928+00:00'
 id: project-laws
-modified: '2026-12-25T23:07:10.495938+00:00'
+modified: '2026-12-25T23:26:49.796664+00:00'
 tags:
 - laws
 - constitution
@@ -26,7 +26,7 @@ Read this page before changing AISuper. When a task can only be done by breaking
 5. **Applets that people already have keep working.** While AISuper is in research and development, a change may break the format if all existing applets are updated with it.
 <!-- human:end -->
 
-Only a person changes the constitution. The laws below make it more specific and cannot contradict it: in a conflict, the principle wins. Changing them needs Alex's approval too.
+Only a person changes the constitution. The laws below make it more specific and cannot contradict it: in a conflict, the principle wins. Changing them needs approval by a person too.
 
 ## How each principle is checked
 
