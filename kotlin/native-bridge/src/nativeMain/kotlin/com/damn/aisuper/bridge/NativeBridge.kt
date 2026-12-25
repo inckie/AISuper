@@ -1,19 +1,16 @@
 @file:OptIn(
     ExperimentalNativeApi::class,
     ExperimentalForeignApi::class,
-    ExperimentalCoroutinesApi::class,
     ExperimentalAtomicApi::class
 )
 
 package com.damn.aisuper.bridge
 
 import com.damn.aisuper.engine.createAppJSEngine
-import com.damn.aisuper.layout.LayoutRoot
-import com.damn.aisuper.modal.ConfirmationRequest
-import com.damn.aisuper.modal.ModalRequest
+import com.damn.aisuper.headless.HeadlessSessionSnapshot
+import com.damn.aisuper.headless.sessionSnapshots
 import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.runtime.AppletResourceLoader
-import com.damn.aisuper.runtime.Feature
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointer
@@ -34,13 +31,9 @@ import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
@@ -112,37 +105,8 @@ private class NativeSession(
     )
 
     init {
-        val featureStateFlow = applet.currentFeature.flatMapLatest { feature ->
-            if (feature == null) {
-                flowOf(Triple<Feature?, Map<String, JsonElement>, LayoutRoot?>(null, emptyMap(), null))
-            } else {
-                combine(feature.values, feature.layoutRoot) { values, layout ->
-                    Triple<Feature?, Map<String, JsonElement>, LayoutRoot?>(feature, values, layout)
-                }
-            }
-        }
-
-        val hostStateFlow = combine(
-            applet.currentStyleSheet,
-            applet.currentFramework,
-            applet.modalHost.activeModal
-        ) { styleSheet, framework, modal ->
-            Triple(styleSheet, framework, modal)
-        }
-
         scope.launch {
-            combine(featureStateFlow, hostStateFlow) { [feature, values, layout], [styleSheet, framework, modal] ->
-                NativeSessionSnapshot(
-                    sessionId = id,
-                    reason = "update",
-                    featureId = feature?.id ?: "",
-                    values = values,
-                    layout = layout,
-                    styleSheet = styleSheet,
-                    framework = framework,
-                    modal = modal.toNativeModal()
-                )
-            }.collectLatest { snapshot ->
+            applet.sessionSnapshots(id).collectLatest { snapshot ->
                 if (snapshot.featureId.isNotEmpty() && snapshot.layout != null) {
                     emitSnapshot(snapshot)
                 }
@@ -150,7 +114,7 @@ private class NativeSession(
         }
     }
 
-    fun emitSnapshot(snapshot: NativeSessionSnapshot) {
+    fun emitSnapshot(snapshot: HeadlessSessionSnapshot) {
         if (closed.load()) return
         val cb = onSnapshot ?: return
         val encoded = bridgeJson.encodeToString(snapshot)
@@ -171,20 +135,6 @@ private class NativeSession(
         if (!closed.compareAndSet(expectedValue = false, newValue = true)) return
         applet.close()
         scope.cancel()
-    }
-}
-
-private fun ModalRequest?.toNativeModal(): NativeConfirmationModal? {
-    return when (this) {
-        is ConfirmationRequest -> NativeConfirmationModal(
-            id = id,
-            title = title,
-            message = message,
-            confirmText = confirmText,
-            cancelText = cancelText,
-            isDestructive = isDestructive
-        )
-        null -> null
     }
 }
 
@@ -347,11 +297,8 @@ fun aisuperSessionRespondModal(
     }
     try {
         val expectedId = modalId?.toKString()
-        val active = session.applet.modalHost.activeModal.value
-        if (active == null || (expectedId != null && expectedId.isNotEmpty() && active.id != expectedId)) {
-            return
-        }
-        session.applet.modalHost.respondToActive(confirmed)
+        val modalHost = session.applet.modalHost
+        if (expectedId.isNullOrEmpty()) modalHost.respondToActive(confirmed) else modalHost.respond(expectedId, confirmed)
     } catch (t: Throwable) {
         session.emitError(t.message ?: "Failed to respond to modal")
     }

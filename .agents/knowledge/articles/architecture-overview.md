@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-12-25T08:19:14.435718+00:00'
+modified: '2026-12-25T23:25:01.784057+00:00'
 tags:
 - architecture
 - overview
@@ -111,7 +111,9 @@ Thin Android app module that depends on `:composeApp`. Provides `AndroidManifest
 ### `:server`  *(JVM application – Ktor)*
 A **headless HTTP server** that runs applets server-side and exposes them over REST + SSE so web/remote clients can drive them without a native runtime. Contains the headless layer (`com.damn.aisuper.headless`: `HeadlessSessionManager`, `HeadlessSession`, `HeadlessApiModels`, `RemoteAppletClient`).
 
-Entry point: `ServerMain.kt` (`GET /health`, `POST /sessions`, `GET /sessions`, `GET /sessions/{id}/state`, `POST /sessions/{id}/action`, `POST /sessions/{id}/value`, `POST /sessions/{id}/module-command`, `GET /sessions/{id}/events`).
+The state message, `HeadlessSessionSnapshot`, is in `:shared` (`SessionSnapshot.kt`), because the C++ bridge sends the same one. The web client describes it by hand in `packages/applet-web-runtime/src/types.ts`. Both sides are tested against one recorded message, `packages/applet-web-runtime/tests/session-message.json`: a new field needs a change in all three.
+
+Entry point: `ServerMain.kt` (`GET /health`, `POST /sessions`, `GET /sessions`, `GET /sessions/{id}/state`, `POST /sessions/{id}/action`, `POST /sessions/{id}/value`, `POST /sessions/{id}/module-command`, `POST /sessions/{id}/modal-response`, `GET /sessions/{id}/events`).
 
 ### `client-react/`  *(Vite + React + TypeScript)*
 **Browser UI** that connects to `:server` via `src/api.ts` + `src/App.tsx`, delegating declarative widget rendering, shared layout types, and JSON helpers to **`@aisuper/applet-web-runtime`** (`packages/applet-web-runtime`) and RPC transport utilities to **`@aisuper/rpc-core`** (`packages/rpc-core-ts`).

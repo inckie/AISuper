@@ -14,7 +14,8 @@ interface RenderProps {
   widget: Widget;
   values: Record<string, JsonValue>;
   styleSheet?: StyleSheet | null;
-  onValueChange: (id: string, value: string) => void;
+  /** Text fields and dropdowns send a string as it was typed, switches a boolean and sliders a number. */
+  onValueChange: (id: string, value: JsonValue) => void;
   onAction: (action: string, args: JsonValue[]) => void;
   onModuleCommand?: (moduleType: string, target: string, command: string, args: JsonValue[]) => void;
   parentDirection?: 'column' | 'row';
@@ -492,7 +493,7 @@ function WidgetContent({
               onChange={(event) => {
                 const isChecked = event.target.checked;
                 if (widgetId) {
-                  onValueChange(widgetId, String(isChecked));
+                  onValueChange(widgetId, isChecked);
                 }
                 if (widget.onChangeAction) {
                   onAction(widget.onChangeAction, widget.actionArgs ? [...widget.actionArgs, isChecked] : [isChecked]);
@@ -525,7 +526,7 @@ function WidgetContent({
       const step = widget.step ?? 1;
       const rawValue = widgetId ? floatOrNull(values[widgetId]) ?? widget.value ?? min : widget.value ?? min;
       const currentValue = Math.min(Math.max(rawValue, min), max);
-      const accentColor = style.containerColor || style.backgroundColor;
+      const accentColor = parseColorOrNull(style.containerColor) ?? parseColorOrNull(style.backgroundColor);
 
       return (
         <div
@@ -546,13 +547,13 @@ function WidgetContent({
             value={currentValue}
             style={{
               flex: 1,
-              accentColor: accentColor ?? undefined,
+              accentColor,
               cursor: 'pointer'
             }}
             onChange={(event) => {
               const numVal = parseFloat(event.target.value);
               if (widgetId) {
-                onValueChange(widgetId, String(numVal));
+                onValueChange(widgetId, numVal);
               }
               if (widget.onChangeAction) {
                 onAction(widget.onChangeAction, widget.actionArgs ? [...widget.actionArgs, numVal] : [numVal]);
@@ -565,7 +566,7 @@ function WidgetContent({
               textAlign: 'right',
               fontVariantNumeric: 'tabular-nums',
               fontSize: '0.875rem',
-              color: style.textColor ?? undefined
+              color: parseColorOrNull(style.textColor)
             }}
           >
             {currentValue}

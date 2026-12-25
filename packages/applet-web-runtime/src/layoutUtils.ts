@@ -89,8 +89,8 @@ function applyTokenFallbacks(widget: Widget, rule: StyleRule, sheet: StyleSheet)
   });
 
   const token = hasDestructiveClass
-    ? sheet.tokens.destructiveColor ?? sheet.tokens.values.destructiveColor
-    : sheet.tokens.accentColor ?? sheet.tokens.values.accentColor;
+    ? sheet.tokens?.destructiveColor ?? sheet.tokens?.values?.destructiveColor
+    : sheet.tokens?.accentColor ?? sheet.tokens?.values?.accentColor;
 
   if (!token) return rule;
   return { ...rule, containerColor: rule.containerColor ?? token };
@@ -99,9 +99,9 @@ function applyTokenFallbacks(widget: Widget, rule: StyleRule, sheet: StyleSheet)
 export function resolveStyleRule(widget: Widget, styleSheet?: StyleSheet | null): StyleRule {
   if (!styleSheet) return {};
   let merged: StyleRule = {};
-  merged = mergedWith(merged, styleSheet.defaults[widget.type]);
+  merged = mergedWith(merged, styleSheet.defaults?.[widget.type]);
   for (const clazz of widget.classes ?? []) {
-    merged = mergedWith(merged, styleSheet.classes[clazz]);
+    merged = mergedWith(merged, styleSheet.classes?.[clazz]);
   }
   return applyTokenFallbacks(widget, merged, styleSheet);
 }

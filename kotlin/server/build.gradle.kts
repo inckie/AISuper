@@ -7,10 +7,6 @@ plugins {
 group = "com.damn.aisuper"
 version = "0.1.0"
 
-kotlin {
-    jvmToolchain(21)
-}
-
 application {
     mainClass = "com.damn.aisuper.server.ServerMainKt"
 }
@@ -33,7 +29,10 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
+
+    testImplementation(libs.kotlin.testJunit)
 }
 
-
-
+tasks.test {
+    inputs.file(rootDir.resolve("../packages/applet-web-runtime/tests/session-message.json"))
+}

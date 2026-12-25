@@ -8,7 +8,7 @@ import {
 interface DebugPanelProps {
   snapshot: HeadlessSessionSnapshot | null;
   onAction: (action: string, args: JsonValue[]) => Promise<void>;
-  onValueChange: (id: string, value: string) => Promise<void>;
+  onValueChange: (id: string, value: JsonValue) => Promise<void>;
   onModuleCommand: (
     moduleType: string,
     target: string,
@@ -118,7 +118,7 @@ export function DebugPanel({
               <button
                 className="primary-btn"
                 onClick={() =>
-                  onValueChange(debugValueId, String(parseJsonInput(debugValue)))
+                  onValueChange(debugValueId, parseJsonInput(debugValue))
                 }
               >
                 Set Value

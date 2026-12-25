@@ -284,6 +284,31 @@ int main(int argc, char** argv) {
     std::cout << "[SMOKE] LunaSVG rendered dynamic_svg (" << svg_img.width << "x" << svg_img.height
               << ") and currentColor icon (" << icon_img.width << "x" << icon_img.height << ")." << std::endl;
 
+    // What the user types reaches the script as text, also when it looks like a number or a boolean
+    int field_index = 0;
+    for (const std::string typed : {"1.0", "true", "12345678901234567890"}) {
+        const std::string id = "typed" + std::to_string(field_index++);
+        nlohmann::json s = {{"layout", {{"layout", {{"type", "TextField"}, {"id", id}}}}}, {"values", nlohmann::json::object()}};
+        draw(s);
+        cui_input_key(ui, CUI_KEY_TAB, true, 0);
+        cui_input_key(ui, CUI_KEY_TAB, false, 0);
+        draw(s);
+        cui_input_text(ui, typed.c_str());
+        draw(s);
+        draw(s);
+        bool arrived = false;
+        for (int attempt = 0; attempt < 5 && !arrived; ++attempt) {
+            if (!bridge.wait_for_snapshot(before_images, 3000, &snap_json, &seq)) break;
+            before_images = seq;
+            snap = nlohmann::json::parse(snap_json);
+            arrived = snap["values"].contains(id) && snap["values"][id] == typed;
+        }
+        if (!arrived) {
+            return fail("Typed " + typed + " but the script got " + (snap["values"].contains(id) ? snap["values"][id].dump() : "nothing"));
+        }
+    }
+    std::cout << "[SMOKE] Typed text reaches the script unchanged." << std::endl;
+
     images.clear(ui);
     cui_destroy(ui);
     cui_sw_destroy(sw);

@@ -1,20 +1,7 @@
 package com.damn.aisuper.headless
 
-import com.damn.aisuper.layout.LayoutRoot
-import com.damn.aisuper.layout.StyleSheet
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-
-@Serializable
-data class HeadlessSessionSnapshot(
-    val sessionId: String,
-    val reason: String,
-    val featureId: String = "",
-    val values: Map<String, JsonElement> = emptyMap(),
-    val layout: LayoutRoot? = null,
-    val styleSheet: StyleSheet? = null,
-    val framework: String = "Rikka"
-)
 
 @Serializable
 data class CreateSessionRequest(
@@ -48,3 +35,8 @@ data class ModuleCommandRequest(
     val args: List<JsonElement> = emptyList()
 )
 
+@Serializable
+data class ModalResponseRequest(
+    val id: String,
+    val confirmed: Boolean
+)

@@ -2,14 +2,20 @@ package com.damn.aisuper.headless
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.Json
 
 class RemoteAppletClient(
@@ -51,25 +57,20 @@ class RemoteAppletClient(
         }.body()
     }
 
-    fun events(sessionId: String): Flow<HeadlessSessionSnapshot> = flow {
-        val response = httpClient.get("$baseUrl/sessions/$sessionId/events")
-        val channel = response.body<io.ktor.utils.io.ByteReadChannel>()
-        val eventLines = mutableListOf<String>()
+    suspend fun respondModal(sessionId: String, id: String, confirmed: Boolean): HeadlessSessionSnapshot {
+        return httpClient.post("$baseUrl/sessions/$sessionId/modal-response") {
+            setBody(ModalResponseRequest(id, confirmed))
+        }.body()
+    }
 
-        while (!channel.isClosedForRead) {
-            val line = channel.readUTF8Line() ?: break
-            if (line.isBlank()) {
-                val payload = eventLines
-                    .asSequence()
-                    .filter { it.startsWith("data:") }
-                    .joinToString("\n") { it.removePrefix("data:").trimStart() }
-
-                if (payload.isNotBlank()) {
-                    emit(json.decodeFromString<HeadlessSessionSnapshot>(payload))
-                }
-                eventLines.clear()
-            } else {
-                eventLines += line
+    fun events(sessionId: String): Flow<HeadlessSessionSnapshot> = channelFlow {
+        // Not get(), which would wait for the end of the stream.
+        httpClient.prepareGet("$baseUrl/sessions/$sessionId/events").execute { response ->
+            val channel = response.bodyAsChannel()
+            while (true) {
+                val line = channel.readUTF8Line() ?: break
+                // The server writes every message on one line.
+                if (line.startsWith("data:")) send(json.decodeFromString<HeadlessSessionSnapshot>(line.removePrefix("data:")))
             }
         }
     }
@@ -84,7 +85,10 @@ class RemoteAppletClient(
             explicitNulls = false
         }
 
-        private val defaultClient = HttpClient {
+        private val defaultClient = HttpClient(CIO) {
+            engine { requestTimeout = 0 } // events() stays open, and an action may take long
+            expectSuccess = true
+            defaultRequest { contentType(ContentType.Application.Json) }
             install(ContentNegotiation) {
                 json(defaultJson)
             }

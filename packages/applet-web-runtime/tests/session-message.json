@@ -1,0 +1,41 @@
+{
+    "sessionId": "session",
+    "reason": "action:ask",
+    "featureId": "main",
+    "values": {
+        "out": "-"
+    },
+    "layout": {
+        "layout": {
+            "type": "Column",
+            "children": [
+                {
+                    "type": "Text",
+                    "id": "out"
+                },
+                {
+                    "type": "Slider",
+                    "id": "volume"
+                },
+                {
+                    "type": "Button",
+                    "text": "Delete",
+                    "action": "ask"
+                }
+            ]
+        }
+    },
+    "styleSheet": {
+        "tokens": {
+            "accentColor": "#80112233"
+        }
+    },
+    "modal": {
+        "id": "dialog",
+        "title": "Delete?",
+        "message": "Sure?",
+        "confirmText": "Delete",
+        "cancelText": "Keep",
+        "isDestructive": true
+    }
+}

@@ -294,19 +294,6 @@ float WidgetRenderer::value_as_float(const nlohmann::json& v, float fallback) {
     return fallback;
 }
 
-nlohmann::json WidgetRenderer::parse_json_input(const std::string& input) {
-    std::string trimmed = input;
-    auto first = trimmed.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) return "";
-    auto last = trimmed.find_last_not_of(" \t\r\n");
-    trimmed = trimmed.substr(first, last - first + 1);
-    try {
-        return nlohmann::json::parse(trimmed);
-    } catch (...) {
-        return input;
-    }
-}
-
 void WidgetRenderer::render_root(cui_ctx* ui, const nlohmann::json& snapshot) {
     if (!ui || !snapshot.is_object()) return;
     auto lit = snapshot.find("layout");
@@ -582,8 +569,9 @@ void WidgetRenderer::render_widget(cui_ctx* ui,
         }
 
         if ((flags & CUI_CHANGED) && !widget_id.empty()) {
-            nlohmann::json val = parse_json_input(std::string(buf.data()));
-            bridge_.set_value(widget_id, val.dump());
+            // Sent as typed: "1.0" and "true" are text here. A character cut by the buffer must not make dump() throw.
+            nlohmann::json val = std::string(buf.data());
+            bridge_.set_value(widget_id, val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         }
         if (flags & CUI_SUBMITTED) {
             std::string ime = to_lower(field(widget, "imeAction", ""));

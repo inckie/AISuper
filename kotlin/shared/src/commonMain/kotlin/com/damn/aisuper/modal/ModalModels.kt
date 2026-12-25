@@ -44,6 +44,14 @@ interface ModalHostState {
 
     fun respondToActive(confirmed: Boolean): Boolean
 
+    /** Answers the dialog with this [id]. False, with nothing changed, when another one or none is open. */
+    fun respond(id: String, confirmed: Boolean): Boolean {
+        val request = activeModal.value as? ConfirmationRequest
+        if (request?.id != id) return false
+        request.onResult(confirmed)
+        return true
+    }
+
     fun dismissCurrent()
 }
 
