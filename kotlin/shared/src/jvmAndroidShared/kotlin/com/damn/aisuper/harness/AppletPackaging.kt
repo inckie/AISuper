@@ -16,6 +16,7 @@ class AppletPackaging(private val root: AppletFs) {
         val slug = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "applet" }
         val folder = uniqueName(slug, "")
         root.write("$folder/files/main_layout.json", STARTER_LAYOUT.encodeToByteArray())
+        root.write("$folder/files/styles/light_style.json", STARTER_STYLE.encodeToByteArray())
         root.write("$folder/files/main_script.js", STARTER_SCRIPT.encodeToByteArray())
         root.write("$folder/applet.json", starterManifest("local.$folder", name).encodeToByteArray())
         return folder
@@ -73,6 +74,10 @@ class AppletPackaging(private val root: AppletFs) {
               "id": ${JsonPrimitive(id)},
               "name": ${JsonPrimitive(name)},
               "entryFeature": "main",
+              "styles": {
+                "light": { "name": "Light", "file": "files/styles/light_style.json" }
+              },
+              "defaultStyle": "light",
               "features": {
                 "main": {
                   "name": ${JsonPrimitive(name)},
@@ -88,9 +93,30 @@ class AppletPackaging(private val root: AppletFs) {
               "layout": {
                 "type": "Column",
                 "fillMaxSize": true,
+                "classes": ["screen"],
                 "children": [
                   { "type": "Text", "id": "message", "text": "" }
                 ]
+              }
+            }
+        """.trimIndent()
+
+        val STARTER_STYLE = """
+            {
+              "name": "Light",
+              "scheme": "light",
+              "tokens": { "accentColor": "#2563EB", "destructiveColor": "#DC2626" },
+              "defaults": {
+                "Row": { "paddingVertical": 4 },
+                "Text": { "textColor": "#1F2937", "paddingVertical": 4 },
+                "TextField": { "containerColor": "#F3F4F6", "textColor": "#111827", "cornerRadius": 12, "paddingVertical": 4 },
+                "Button": { "containerColor": "#2563EB", "textColor": "#FFFFFF", "cornerRadius": 12, "padding": 4 }
+              },
+              "classes": {
+                "screen": { "backgroundColor": "#F8FAFC", "padding": 16 },
+                "header_text": { "textColor": "#0F172A", "fontSize": 24, "fontWeight": "bold", "paddingVertical": 8 },
+                "card": { "backgroundColor": "#FFFFFF", "cornerRadius": 12, "padding": 12 },
+                "secondary_button": { "containerColor": "#64748B", "textColor": "#FFFFFF" }
               }
             }
         """.trimIndent()

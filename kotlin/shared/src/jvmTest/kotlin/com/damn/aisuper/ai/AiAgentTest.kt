@@ -112,6 +112,20 @@ class AiAgentTest {
     }
 
     @Test
+    fun layoutsThatHideWidgetsAreRejected() {
+        fun row(vararg children: String) = """{"layout":{"type":"Row","children":[${children.joinToString(",")}]}}"""
+        val full = """{"type":"Button","text":"A","fillMaxWidth":true}"""
+        val weighted = """{"type":"Button","text":"B","weight":1}"""
+        val plain = """{"type":"Text","text":"C"}"""
+        assertTrue("invisible" in AiAgent.jsonProblem(row(full, plain)).orEmpty())
+        assertTrue("invisible" in AiAgent.jsonProblem(row(weighted, full)).orEmpty())
+        for (fine in listOf(row(full), row(plain, full), row(weighted, weighted, plain))) assertNull(AiAgent.jsonProblem(fine))
+        assertTrue("cannot load" in AiAgent.jsonProblem("""{"layout":{"type":"Nope"}}""").orEmpty())
+        for (file in File("../../.agents/sample-applets").walk().filter { it.extension == "json" })
+            assertNull(AiAgent.jsonProblem(file.readText(), file.name == "applet.json"), file.path)
+    }
+
+    @Test
     fun batchedStepsAreSavedWhenDone() {
         val batch = """{"choices":[{"message":{"role":"assistant","tool_calls":[""" + listOf(
             "file_write" to """{"path":"files/main_script.js","content":"function initialize() {}"}""",
@@ -145,18 +159,21 @@ class AiAgentTest {
             isNew = true,
             replies = listOf(
                 HttpStatusCode.OK to call("1", "file_write", """{"path":"applet.json","content":"{\"id\":\"x\"}"}"""),
+                HttpStatusCode.OK to call("1b", "file_delete", """{"path":"files/main_script.js"}"""),
                 HttpStatusCode.OK to call("2", "applet_reload", "{}"),
                 HttpStatusCode.OK to call("3", "fs_commit", "{}"),
                 HttpStatusCode.BadRequest to """{"error":{"message":"nope"}}"""
             )
         ) { agent, folder ->
             assertEquals(AiMessage(AiMessage.Role.ERROR, "HTTP 400: nope"), agent.messages.value.last())
-            assertEquals("""{"id":"x"}""", File(folder, "applet.json").readText())
+            assertTrue("entryFeature" in File(folder, "applet.json").readText())
+            assertTrue(!File(folder, "files/main_script.js").exists())
             assertEquals(0, agent.overlay.changeCount())
         }
         val results = requests.last().toolResults()
-        assertTrue("Errors" in results[1], results[1])
-        assertEquals("Committed 1 change(s)", results[2]) // tools survive a failed reload
+        assertTrue("cannot load" in results[0], results[0])
+        assertTrue("Errors" in results[2], results[2])
+        assertEquals("Committed 1 change(s)", results[3]) // tools survive a failed reload
         assertNotNull(requests[0].toolNames().find { it == "action_send" })
     }
 }
