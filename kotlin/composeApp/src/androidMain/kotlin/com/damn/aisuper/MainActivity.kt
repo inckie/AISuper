@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntRect
 import androidx.core.view.WindowCompat
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -51,14 +52,24 @@ import com.damn.aisuper.host.SidePaneLayout
 import com.damn.aisuper.host.WindowFold
 import com.damn.aisuper.host.splitPanes
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
+import com.damn.aisuper.storage.AppletDataBackup
+import com.damn.aisuper.widget.AISuperWidget
+import com.damn.aisuper.widget.WidgetAppletManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    private class DataTarget(val id: String, val name: String)
+    private class PendingRestore(val target: DataTarget, val data: AppletDataBackup.Data, val currentCount: Int)
 
     private var activeSession by mutableStateOf<ActiveAppletSession?>(null)
     private val mcpHost by lazy { AndroidMcpHost(applicationContext, activity = { this }, zipStorage = zipStorage) }
@@ -75,6 +86,9 @@ class MainActivity : ComponentActivity() {
     private var askRepack by mutableStateOf(false)
     /** What to do once the user decided about uncommitted changes. */
     private var pendingLeave by mutableStateOf<(() -> Unit)?>(null)
+    /** The applet whose data file is being picked. Kept when Android recreates the activity meanwhile. */
+    private var dataTarget: DataTarget? = null
+    private var pendingRestore by mutableStateOf<PendingRestore?>(null)
     private var sessionCounter by mutableLongStateOf(0L)
     private var hostState by mutableStateOf(
         AppletHostState(
@@ -131,6 +145,48 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+    private val createDataFileLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+            val target = dataTarget
+            if (uri != null && target != null) dataWork("back up the data of '${target.name}'") {
+                val text = AppletDataBackup().export(target.id, target.name)
+                val out = contentResolver.openOutputStream(uri, "wt") ?: error("the file cannot be opened")
+                out.use { it.write(text.toByteArray()) };
+                { hostState = hostState.copy(statusMessage = "The data of '${target.name}' was backed up") }
+            }
+        }
+
+    private val openDataFileLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            val target = dataTarget
+            if (uri != null && target != null) dataWork("restore the data of '${target.name}'") {
+                val input = contentResolver.openInputStream(uri) ?: error("the file cannot be opened")
+                val backup = AppletDataBackup()
+                val data = backup.read(input.use { it.readBytes() }.decodeToString(), target.id)
+                val pending = PendingRestore(target, data, backup.count(target.id));
+                { pendingRestore = pending }
+            }
+        }
+
+    /** Runs [work] off the main thread, then calls the function it returned. */
+    private fun dataWork(what: String, work: suspend () -> (() -> Unit)) {
+        lifecycleScope.launch {
+            runCatching { withContext(Dispatchers.IO) { work() } }
+                .onSuccess { done ->
+                    hostState = hostState.copy(scanError = null)
+                    done()
+                }
+                .onFailure { err -> hostState = hostState.copy(scanError = "Failed to $what: ${err.message}") }
+        }
+    }
+
+    /** A running applet would write its old values over restored ones. */
+    private fun mustCloseFirst(target: DataTarget): Boolean {
+        val isRunning = activeSession?.entry?.id == target.id
+        if (isRunning) hostState = hostState.copy(scanError = "Close '${target.name}' first.")
+        return isRunning
+    }
 
     private val hostActions = object : AppletHostActions {
         override fun refreshDirectory() {
@@ -221,6 +277,24 @@ class MainActivity : ComponentActivity() {
             { hostState = hostState.copy(statusMessage = "'${entry.name}' was restored from its backup") }
         }
 
+        override fun backUpData(entry: AppletEntry) = dataWork("back up the data of '${entry.name}'") {
+            check(AppletDataBackup().count(entry.id) > 0) { "it has no saved data yet" };
+            {
+                dataTarget = DataTarget(entry.id, entry.name)
+                val fileName = entry.name.replace(Regex("[^\\p{L}\\p{N}._-]+"), "_")
+                val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                createDataFileLauncher.launch("$fileName-data-$date.json")
+            }
+        }
+
+        override fun restoreData(entry: AppletEntry) {
+            val target = DataTarget(entry.id, entry.name)
+            if (mustCloseFirst(target)) return
+            dataTarget = target
+            // Not every file app knows the type of a .json file
+            openDataFileLauncher.launch(arrayOf("*/*"))
+        }
+
         /** Runs [work] off the main thread, rescans, then calls the function it returned. [entry] must not be running. */
         private fun editFiles(what: String, entry: AppletEntry? = null, work: () -> (() -> Unit)) {
             if (entry != null && entry.sourceRef == activeSession?.entry?.sourceRef) {
@@ -251,10 +325,12 @@ class MainActivity : ComponentActivity() {
             session.initialFeatureId?.let { outState.putString(STATE_FEATURE_ID, it) }
         }
         outState.putBoolean(STATE_SHOW_PICKER, showPicker)
+        dataTarget?.let { outState.putStringArray(STATE_DATA_TARGET, arrayOf(it.id, it.name)) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dataTarget = savedInstanceState?.getStringArray(STATE_DATA_TARGET)?.let { (id, name) -> DataTarget(id, name) }
         WindowCompat.setDecorFitsSystemWindows(window, true)
         // The app bars are always light
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
@@ -344,6 +420,7 @@ class MainActivity : ComponentActivity() {
             }
 
             AiDialogs()
+            RestoreDataDialog()
         }
     }
 
@@ -518,6 +595,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Composable
+    private fun RestoreDataDialog() {
+        val pending = pendingRestore ?: return
+        val target = pending.target
+        val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(pending.data.createdAt))
+        MaterialTheme {
+            AlertDialog(
+                onDismissRequest = {}, // only the buttons answer
+                title = { Text("Restore data: ${target.name}") },
+                text = {
+                    Text(
+                        "The backup from $date has ${pending.data.size} saved value(s). They replace everything this " +
+                            "applet has stored now (${pending.currentCount} value(s)). This cannot be undone."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingRestore = null
+                        restoreData(pending)
+                    }) { Text("Restore data") }
+                },
+                dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } }
+            )
+        }
+    }
+
+    private fun restoreData(pending: PendingRestore) {
+        val target = pending.target
+        if (mustCloseFirst(target)) return
+        dataWork("restore the data of '${target.name}'") {
+            // Widgets hold running applets, too. They start again with the restored data.
+            WidgetAppletManager.clearAll()
+            AppletDataBackup().restore(target.id, pending.data)
+            AISuperWidget().updateAll(applicationContext);
+            { hostState = hostState.copy(statusMessage = "The data of '${target.name}' was restored") }
+        }
+    }
+
     private fun updateAiSettings(settings: AiSettings) {
         aiSettings.value = settings
         saveAiSettingsJob?.cancel()
@@ -629,6 +744,7 @@ class MainActivity : ComponentActivity() {
         private const val STATE_ACTIVE_REF = "activeAppletRef"
         private const val STATE_FEATURE_ID = "initialFeatureId"
         private const val STATE_SHOW_PICKER = "showPicker"
+        private const val STATE_DATA_TARGET = "dataTarget"
     }
 }
 

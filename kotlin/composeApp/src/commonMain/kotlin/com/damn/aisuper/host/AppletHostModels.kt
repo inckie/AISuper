@@ -25,7 +25,7 @@ data class AppletHostState(
     val statusMessage: String? = null,
     /** null = MCP server not supported on this platform. */
     val mcp: McpUiState? = null,
-    /** AI editing, creating applets, and folder/zip conversion are available. */
+    /** AI editing, creating applets, folder/zip conversion, and data backup are available. */
     val canEditApplets: Boolean = false
 )
 
@@ -49,4 +49,10 @@ interface AppletHostActions {
     /** Packs a folder applet into a zip, or unpacks a zip applet into a folder. */
     fun togglePacked(entry: AppletEntry) {}
     fun restoreBackup(entry: AppletEntry) {}
+
+    /** Saves the persistent data of [entry] to a file that the user picks. */
+    fun backUpData(entry: AppletEntry) {}
+
+    /** Replaces the persistent data of [entry] with that of a file, after the user has picked and confirmed it. */
+    fun restoreData(entry: AppletEntry) {}
 }

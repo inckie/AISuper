@@ -291,7 +291,7 @@ fun AppletPickerScreen(
 private fun AppletEntryCard(
     entry: AppletEntry,
     onClick: () -> Unit,
-    /** Non-null adds a menu with AI editing and packing. */
+    /** Non-null adds a menu with AI editing, packing and data backup. */
     editActions: AppletHostActions? = null
 ) {
     val badgeColor = badgePalette[abs(entry.id.hashCode()) % badgePalette.size]
@@ -397,6 +397,18 @@ private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
                 expanded = false
                 actions.editWithAi(entry)
             })
+            DropdownMenuItem(text = { Text("Back up data") }, onClick = {
+                expanded = false
+                confirm = Triple(
+                    "Back up data",
+                    "Saves everything this applet has stored to a file. The file is not encrypted and can contain " +
+                        "passwords or keys that you gave to the applet, so keep it private."
+                ) { actions.backUpData(entry) }
+            })
+            DropdownMenuItem(text = { Text("Restore data") }, onClick = {
+                expanded = false
+                actions.restoreData(entry)
+            })
             DropdownMenuItem(text = { Text(packLabel) }, onClick = {
                 expanded = false
                 confirm = Triple(
@@ -406,10 +418,10 @@ private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
                         "Home screen shortcuts and widgets of this applet have to be added again."
                 ) { actions.togglePacked(entry) }
             })
-            if (isZip) DropdownMenuItem(text = { Text("Restore backup") }, onClick = {
+            if (isZip) DropdownMenuItem(text = { Text("Restore zip backup") }, onClick = {
                 expanded = false
                 confirm = Triple(
-                    "Restore backup",
+                    "Restore zip backup",
                     "The zip goes back to its state before the last repack. The current version is kept as a backup."
                 ) { actions.restoreBackup(entry) }
             })
