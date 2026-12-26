@@ -4,7 +4,7 @@ categories:
 - system-overview
 created: '2026-11-14T03:00:05.561874+00:00'
 id: state-management-and-persistence
-modified: '2026-12-25T23:29:31.649717+00:00'
+modified: '2026-12-26T03:20:00+00:00'
 tags:
 - architecture
 - storage
@@ -86,3 +86,15 @@ Look up settings from most-specific to least-specific scope: `Module` → `Featu
 * **Cache hot persistent data in memory**: Avoid repeated reads/writes to `PersistentStateStorage` in tight loops (writes to `KStorage` may block).
 * **Version persistent keys**: Include schema version suffixes when storing serialized objects that may evolve.
 * **Clear transient state on logout**: Explicitly clear session-scoped transient keys when authentication state resets.
+
+---
+
+## 5. Backup and Restore
+
+In the Android app, **⋮ > Back up data** and **⋮ > Restore data** in the applet list save and restore the persistent data of one applet as a file ([[src:internals/applet-data-backup]]).
+
+* The file has the `applet-data` format of the FluentOS data export, so either app reads the files of the other. From a file with several applets, only the entries of the chosen applet are used. One exception: FluentOS does not separate the `module` scope by feature, so it refuses a backup in which two features have a module with the same name and key.
+* A restore makes the data exactly what the file contains: later values are removed. A damaged file, a file of a newer version, or one without data of this applet changes nothing.
+* The applet has to be closed for a restore, and its widgets start again.
+* The file is not encrypted and contains whatever the applet stored, including keys and tokens.
+* The theme and UI framework are not included, because all applets share that choice.

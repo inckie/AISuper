@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-12-25T02:30:00.000000+00:00'
 id: ai-applet-editing
-modified: '2026-12-25T02:30:00.000000+00:00'
+modified: '2026-12-26T03:20:00+00:00'
 tags:
 - ai
 - android
@@ -54,7 +54,7 @@ The AI never writes straight to an existing applet. Its edits go to an in-memory
 
 - **Discard** drops all unsaved changes and reloads the saved version.
 - Leaving an applet with unsaved changes asks to save, discard or cancel. Unsaved changes are lost if Android ends the app.
-- Before a zip is replaced, the old one is stored in app storage. The last 10 backups per applet are kept, and **⋮ > Restore backup** brings back the newest one.
+- Before a zip is replaced, the old one is stored in app storage. The last 10 backups per applet are kept, and **⋮ > Restore zip backup** brings back the newest one.
 
 ## Pack and unpack
 
