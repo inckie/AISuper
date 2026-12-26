@@ -69,7 +69,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
 
     private class DataTarget(val id: String, val name: String)
-    private class PendingRestore(val target: DataTarget, val data: AppletDataBackup.Data, val currentCount: Int)
+    private class PendingRestore(val target: DataTarget, val data: AppletDataBackup.Data)
 
     private var activeSession by mutableStateOf<ActiveAppletSession?>(null)
     private val mcpHost by lazy { AndroidMcpHost(applicationContext, activity = { this }, zipStorage = zipStorage) }
@@ -162,10 +162,8 @@ class MainActivity : ComponentActivity() {
             val target = dataTarget
             if (uri != null && target != null) dataWork("restore the data of '${target.name}'") {
                 val input = contentResolver.openInputStream(uri) ?: error("the file cannot be opened")
-                val backup = AppletDataBackup()
-                val data = backup.read(input.use { it.readBytes() }.decodeToString(), target.id)
-                val pending = PendingRestore(target, data, backup.count(target.id));
-                { pendingRestore = pending }
+                val data = AppletDataBackup().read(input.use { it.readBytes() }.decodeToString(), target.id);
+                { pendingRestore = PendingRestore(target, data) }
             }
         }
 
@@ -606,8 +604,8 @@ class MainActivity : ComponentActivity() {
                 title = { Text("Restore data: ${target.name}") },
                 text = {
                     Text(
-                        "The backup from $date has ${pending.data.size} saved value(s). They replace everything this " +
-                            "applet has stored now (${pending.currentCount} value(s)). This cannot be undone."
+                        "Everything this applet has stored now is replaced by the backup from $date. " +
+                            "Anything saved since then is lost. This cannot be undone."
                     )
                 },
                 confirmButton = {
