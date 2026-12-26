@@ -12,7 +12,7 @@ Run `node check.mjs` from the root. It runs the JVM tests, the JavaScript tests,
 - Java: on Windows, set `JAVA_HOME` to `C:\Program Files\Android\Android Studio\jbr`
 - the Android SDK: `sdk.dir` in `kotlin/local.properties`, or `ANDROID_HOME`
 
-It does not cover the Android app build or `cui-app`, and covers only the storage of `tinyjs-app`. For Android code, also run `gradlew :androidApp:assembleDebug` in `kotlin`. The C++ smoke test is in `cui-app/README.md`.
+It does not cover the Android app build or `cui-app`, and covers only the storage and the page of `tinyjs-app`. For Android code, also run `gradlew :androidApp:assembleDebug` in `kotlin`. The C++ smoke test is in `cui-app/README.md`.
 
 ## Where things are
 
@@ -33,5 +33,6 @@ It does not cover the Android app build or `cui-app`, and covers only the storag
 - Write the shortest change that works, and fix causes instead of symptoms: `.agents/knowledge/articles/ponytail-skill.md`.
 - Leave one runnable check for logic that can break. It must load the real code, not a copy of it.
 - Several files in `template` are copies. Edit the source, then run `npm run sync-template` in `modules-ts`.
+- The page of `tinyjs-app` is a build of `client-react`. After a change there or in `packages/applet-web-runtime`, run `npm run build:tinyjs` in `client-react`.
 - Update the wiki when a change makes it wrong. Use the WikiKnowledge tools, and never edit text between `human:start` and `human:end`.
 - To build or debug an applet, start with `.agents/knowledge/articles/applet-developer-skill.md`.

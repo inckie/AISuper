@@ -28,6 +28,8 @@ npm run build
 npm run preview
 ```
 
+The TinyJS desktop app ships a build of this client. After a change here or in `packages/applet-web-runtime`, run `npm run build:tinyjs` and commit the result. `node check.mjs` fails when it is out of date.
+
 ## Run server (separate terminal)
 
 ```powershell
