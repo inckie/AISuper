@@ -74,7 +74,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URL
 
 /** Preference key: serialized AndroidAppletRef identifying the applet backing this widget. */
 val PREF_APPLET_REF = stringPreferencesKey("applet_ref")
@@ -405,12 +404,7 @@ private fun cacheImages(
 
     imageUrls.forEach { url ->
         try {
-            val file = WidgetImageCache.cacheFile(context, url)
-            if (!file.exists()) {
-                file.parentFile?.mkdirs()
-                val bytes = URL(url).openStream().use { it.readBytes() }
-                file.writeBytes(bytes)
-            }
+            WidgetImageCache.downloadToCache(context, url)
         } catch (_: Exception) {
         }
     }

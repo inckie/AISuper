@@ -77,4 +77,16 @@ class AppletPackagingTest {
         assertEquals(1, overlay.commit())
         assertEquals(setOf("applet.json", "files/a.js"), ZipFs.unzip(archive).keys)
     }
+
+    @Test
+    fun unpackStripsAisuperExtension() {
+        val content = mapOf("applet.json" to "{}".encodeToByteArray(), "files/a.js" to "a".encodeToByteArray())
+        root.write("demo.aisuper", ZipFs.zip(content))
+        var backedUp = false
+        val target = AppletPackaging(root).unpack("demo.aisuper") { backedUp = true }
+        assertEquals("demo", target)
+        assertTrue(backedUp)
+        assertTrue(!File(dir, "demo.aisuper").exists())
+        assertEquals(content.mapValues { it.value.decodeToString() }, root.readAll(target).mapValues { it.value.decodeToString() })
+    }
 }

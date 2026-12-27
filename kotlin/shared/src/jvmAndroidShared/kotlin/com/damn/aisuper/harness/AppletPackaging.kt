@@ -45,7 +45,12 @@ class AppletPackaging(private val root: AppletFs) {
         val all = ZipFs.unzip(bytes)
         val prefix = ZipFs.manifestPrefix(all.keys) ?: error("No applet.json in $zipName")
         val files = all.filterKeys { it.startsWith(prefix) }.mapKeys { AppletFs.normalize(it.key.removePrefix(prefix)) }
-        val target = uniqueName(zipName.dropLast(".zip".length), "")
+        val baseName = when {
+            zipName.endsWith(".zip", ignoreCase = true) -> zipName.dropLast(".zip".length)
+            zipName.endsWith(".aisuper", ignoreCase = true) -> zipName.dropLast(".aisuper".length)
+            else -> zipName
+        }
+        val target = uniqueName(baseName, "")
         try {
             files.forEach { (path, content) -> root.write("$target/$path", content) }
             check(sameFiles(files, root.readAll(target))) { "$target was not written completely" }

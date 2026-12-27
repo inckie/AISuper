@@ -54,15 +54,18 @@ object JvmAppletScanner {
         }
     }
 
+    private fun isArchiveFile(path: Path): Boolean =
+        path.extension.equals("zip", ignoreCase = true) || path.extension.equals("aisuper", ignoreCase = true)
+
     /**
-     * Resolves an applet from a directory, `.zip` archive, or direct `applet.json` file.
+     * Resolves an applet from a directory, `.zip`/`.aisuper` archive, or direct `applet.json` file.
      */
     fun resolveAppletPath(path: Path): ResolvedApplet {
         val normalized = path.toAbsolutePath().normalize()
         require(normalized.exists()) { "Applet path does not exist: $normalized" }
 
         if (normalized.isRegularFile()) {
-            if (normalized.extension.equals("zip", ignoreCase = true)) {
+            if (isArchiveFile(normalized)) {
                 val loc = inspectZipManifest(normalized)
                     ?: throw IllegalArgumentException("Could not find 'applet.json' inside ZIP archive '$normalized'.")
                 val manifest = parseAppletManifestBytes(loc.manifestBytes)
@@ -105,7 +108,7 @@ object JvmAppletScanner {
                 return ResolvedApplet(entry, provider)
             }
 
-            throw IllegalArgumentException("Unsupported applet file '$normalized'. Expected a folder, .zip, or applet.json.")
+            throw IllegalArgumentException("Unsupported applet file '$normalized'. Expected a folder, .zip, .aisuper, or applet.json.")
         }
 
         if (normalized.isDirectory()) {
@@ -139,7 +142,7 @@ object JvmAppletScanner {
         Files.newDirectoryStream(directory).use { stream ->
             for (child in stream) {
                 val isCandidate = child.isDirectory() ||
-                    (child.isRegularFile() && child.extension.equals("zip", ignoreCase = true))
+                    (child.isRegularFile() && isArchiveFile(child))
                 if (!isCandidate) continue
                 runCatching {
                     resolveAppletPath(child).entry

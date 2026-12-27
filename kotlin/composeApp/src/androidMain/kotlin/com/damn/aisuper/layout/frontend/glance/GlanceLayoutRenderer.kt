@@ -256,9 +256,10 @@ fun RenderWidget(
         is ImageWidget -> {
             val url = widget.url.takeIf { it.isNotBlank() }
             val context = LocalContext.current
-            if (url != null) {
+            val imageUri = url?.let { WidgetImageCache.contentUri(context, it) }
+            if (imageUri != null) {
                 Image(
-                    provider = ImageProvider(WidgetImageCache.contentUri(context, url)),
+                    provider = ImageProvider(imageUri),
                     contentDescription = widget.description.takeIf { it.isNotBlank() },
                     contentScale = ContentScale.Fit,
                     modifier = modifier.then(widget.glanceLayoutModifier())

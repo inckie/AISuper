@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                         launchResolvedApplet(resolved)
                     }.onFailure { err ->
                         hostState = hostState.copy(
-                            scanError = err.message ?: "Failed to open selected .zip applet."
+                            scanError = err.message ?: "Failed to open selected .zip/.aisuper applet."
                         )
                     }
                 }
