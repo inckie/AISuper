@@ -7,7 +7,10 @@ data class AudioPlayerState(
     val phase: String = "idle",
     val positionMs: Long = 0L,
     val durationMs: Long? = null,
-    val error: String? = null
+    val error: String? = null,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val artworkUrl: String? = null
 )
 
 interface AudioPlayer {
@@ -19,6 +22,7 @@ interface AudioPlayer {
     fun pause()
     fun stop()
     fun seek(positionMs: Long)
+    fun setMetadata(title: String? = null, subtitle: String? = null, artworkUrl: String? = null) {}
     fun release()
 }
 

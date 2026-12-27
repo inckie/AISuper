@@ -2,15 +2,25 @@
   "layout": {
     "type": "Column",
     "fillMaxSize": true,
+    "classes": ["screen"],
     "children": [
       {
-        "type": "Button",
-        "text": "<< Back",
-        "action": "launch:menu"
-      },
-      {
-        "type": "Text",
-        "text": "Find radio stations"
+        "type": "Row",
+        "fillMaxWidth": true,
+        "children": [
+          {
+            "type": "Button",
+            "text": "← Back",
+            "classes": ["back_button"],
+            "action": "launch:menu"
+          },
+          {
+            "type": "Text",
+            "text": "Radio Search",
+            "classes": ["section_title"],
+            "weight": 1
+          }
+        ]
       },
       {
         "type": "Row",
@@ -35,7 +45,8 @@
       {
         "type": "Text",
         "id": "status_text",
-        "text": "Type a station name and press Find"
+        "text": "Type a station name and press Find",
+        "classes": ["small_text"]
       },
       {
         "type": "Spinner",
@@ -50,13 +61,8 @@
       },
       {
         "type": "Column",
+        "fillMaxWidth": true,
         "dynamicChildrenId": "playerPanel"
-      },
-      {
-        "type": "Progress",
-        "id": "playback_progress",
-        "progressId": "radioMain.media.progress",
-        "fillMaxWidth": true
       }
     ]
   }

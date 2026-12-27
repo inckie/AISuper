@@ -421,16 +421,202 @@ function WidgetContent({
     case 'AudioPlayer': {
       const prefix = `${widget.player}.media`;
       const phase = stringOrNull(values[`${prefix}.state`]) ?? 'idle';
-      const position = stringOrNull(values[`${prefix}.positionMs`]) ?? '0';
+      const positionMs = Math.max(0, Number(values[`${prefix}.positionMs`] ?? 0) || 0);
+      const rawDuration = Number(values[`${prefix}.durationMs`] ?? 0);
+      const durationMs = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : null;
+      const title = stringOrNull(values[`${prefix}.title`]) ?? widget.title ?? 'Audio Player';
+      const subtitle = stringOrNull(values[`${prefix}.subtitle`]);
+      const artworkUrl = stringOrNull(values[`${prefix}.artworkUrl`]);
+      const errorText = stringOrNull(values[`${prefix}.error`]);
+      const isLive = durationMs === null && (phase === 'playing' || phase === 'paused' || phase === 'loading');
+      const isActivePlayback = phase === 'playing' || phase === 'loading';
+      const formatTime = (ms: number) => {
+        const total = Math.floor(Math.max(0, ms) / 1000);
+        const h = Math.floor(total / 3600);
+        const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+        const s = String(total % 60).padStart(2, '0');
+        return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
+      };
+      const badgeLabel =
+        phase === 'playing' ? (isLive ? 'LIVE' : 'Playing')
+        : phase === 'loading' ? 'Buffering…'
+        : phase === 'paused' ? 'Paused'
+        : phase === 'error' ? 'Error'
+        : phase === 'ready' ? 'Ready'
+        : 'Idle';
+      const accentColor = parseColorOrNull(styleSheet?.tokens?.accentColor) ?? '#2563eb';
       return (
-        <div style={{ ...baseStyle, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div>{`${widget.title ?? 'Audio Player'}: ${phase}`}</div>
-          <div>{`Position: ${position}ms`}</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => onModuleCommand('audioPlayer', widget.player, 'play', [])}>Play</button>
-            <button onClick={() => onModuleCommand('audioPlayer', widget.player, 'pause', [])}>Pause</button>
-            <button onClick={() => onModuleCommand('audioPlayer', widget.player, 'stop', [])}>Stop</button>
+        <div style={{ ...baseStyle, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {artworkUrl ? (
+              <img
+                src={artworkUrl}
+                alt={title}
+                style={{ width: 52, height: 52, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }}
+              />
+            ) : (
+              <div style={{
+                width: 52,
+                height: 52,
+                borderRadius: 12,
+                background: 'rgba(37,99,235,0.14)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <svg width="22" height="22" viewBox="0 0 22 22" fill={accentColor}>
+                  <rect x="4" y="6" width="3.5" height="10" rx="1.75" />
+                  <rect x="9.25" y="1.5" width="3.5" height="19" rx="1.75" />
+                  <rect x="14.5" y="4.5" width="3.5" height="13" rx="1.75" />
+                </svg>
+              </div>
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {title}
+              </div>
+              {subtitle && (
+                <div style={{ fontSize: 12, opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {subtitle}
+                </div>
+              )}
+            </div>
+            <button
+              aria-label={isActivePlayback ? 'Pause' : 'Play'}
+              onClick={() => onModuleCommand('audioPlayer', widget.player, isActivePlayback ? 'pause' : 'play', [])}
+              style={{
+                width: 44,
+                height: 44,
+                border: 'none',
+                borderRadius: isActivePlayback ? 14 : 22,
+                background: accentColor,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            >
+              {phase === 'loading' ? (
+                <span style={{ fontSize: 14 }}>…</span>
+              ) : phase === 'playing' ? (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="#fff">
+                  <rect x="3" y="1" width="4" height="14" rx="1.2" />
+                  <rect x="9" y="1" width="4" height="14" rx="1.2" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="#fff">
+                  <path d="M3.5 2L14 8L3.5 14Z" />
+                </svg>
+              )}
+            </button>
           </div>
+          {errorText && (
+            <div style={{ color: '#dc2626', fontSize: 12 }}>{errorText}</div>
+          )}
+          {durationMs !== null ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  aria-label="Stop"
+                  disabled={phase === 'idle'}
+                  onClick={() => onModuleCommand('audioPlayer', widget.player, 'stop', [])}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    border: 'none',
+                    borderRadius: 16,
+                    background: 'rgba(15,23,42,0.10)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: phase === 'idle' ? 'default' : 'pointer',
+                    opacity: phase === 'idle' ? 0.4 : 1,
+                    flexShrink: 0
+                  }}
+                >
+                  <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor">
+                    <rect width="11" height="11" rx="2" />
+                  </svg>
+                </button>
+                <button
+                  style={{ fontSize: 11, border: 'none', background: 'transparent', cursor: 'pointer', opacity: 0.7, padding: '2px 4px' }}
+                  onClick={() => onModuleCommand('audioPlayer', widget.player, 'seek', [Math.max(0, positionMs - 15000)])}
+                >-15s</button>
+                <input
+                  type="range"
+                  min={0}
+                  max={durationMs}
+                  value={Math.min(positionMs, durationMs)}
+                  onChange={(event) => onModuleCommand('audioPlayer', widget.player, 'seek', [Number(event.target.value)])}
+                  style={{ flex: 1 }}
+                />
+                <button
+                  style={{ fontSize: 11, border: 'none', background: 'transparent', cursor: 'pointer', opacity: 0.7, padding: '2px 4px' }}
+                  onClick={() => onModuleCommand('audioPlayer', widget.player, 'seek', [Math.min(durationMs, positionMs + 15000)])}
+                >+15s</button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: 76, paddingRight: 36, fontSize: 11, opacity: 0.7 }}>
+                <span>{formatTime(positionMs)}</span>
+                <span>{formatTime(durationMs)}</span>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                aria-label="Stop"
+                disabled={phase === 'idle'}
+                onClick={() => onModuleCommand('audioPlayer', widget.player, 'stop', [])}
+                style={{
+                  width: 34,
+                  height: 34,
+                  border: 'none',
+                  borderRadius: 17,
+                  background: 'rgba(15,23,42,0.10)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: phase === 'idle' ? 'default' : 'pointer',
+                  opacity: phase === 'idle' ? 0.4 : 1,
+                  flexShrink: 0
+                }}
+              >
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor">
+                  <rect width="11" height="11" rx="2" />
+                </svg>
+              </button>
+              <span style={{ fontSize: 11, opacity: 0.7 }}>
+                {phase === 'loading' ? 'Connecting…'
+                  : phase === 'playing' || phase === 'paused' ? formatTime(positionMs)
+                  : phase === 'error' ? 'Playback failed'
+                  : 'Ready'}
+              </span>
+              <div style={{
+                flex: 1,
+                height: 3,
+                borderRadius: 999,
+                background: phase === 'playing' || phase === 'loading' ? 'rgba(37,99,235,0.35)' : 'rgba(15,23,42,0.12)'
+              }} />
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 10,
+                fontWeight: 600,
+                padding: '3px 8px',
+                borderRadius: 999,
+                background: phase === 'error' ? 'rgba(220,38,38,0.14)' : phase === 'playing' ? 'rgba(37,99,235,0.14)' : 'rgba(15,23,42,0.08)',
+                color: phase === 'error' ? '#dc2626' : phase === 'playing' ? accentColor : 'inherit'
+              }}>
+                {phase === 'playing' && (
+                  <span style={{ width: 6, height: 6, borderRadius: 3, background: accentColor }} />
+                )}
+                {badgeLabel}
+              </span>
+            </div>
+          )}
         </div>
       );
     }

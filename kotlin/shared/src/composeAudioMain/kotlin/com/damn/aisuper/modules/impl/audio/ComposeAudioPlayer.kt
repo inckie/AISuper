@@ -38,6 +38,16 @@ class ComposeAudioPlayer(
         })
     }
 
+    override fun setMetadata(title: String?, subtitle: String?, artworkUrl: String?) {
+        _state.update {
+            it.copy(
+                title = title ?: it.title,
+                subtitle = subtitle ?: it.subtitle,
+                artworkUrl = artworkUrl ?: it.artworkUrl
+            )
+        }
+    }
+
     override fun load(url: String) {
         stopTicker()
         _state.update {

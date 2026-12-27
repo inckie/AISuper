@@ -33,6 +33,7 @@ kotlinx-browser = "0.6.1"
 keight = "0.0.08"
 quickjsKt = "1.1.4"
 composemediaplayerAudio = "0.11.4"
+media3 = "1.10.1"
 
 # :lanternaApp
 lanterna = "3.1.5"
@@ -98,6 +99,9 @@ ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktor" }
 keight = { module = "io.github.alexzhirkevich:keight", version.ref = "keight" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjsKt" }
 composemediaplayer-audio = { module = "io.github.kdroidfilter:composemediaplayer-audio", version.ref = "composemediaplayerAudio" }
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 
 # :server
 ktor-server-sse = { module = "io.ktor:ktor-server-sse", version.ref = "ktor" }

@@ -122,7 +122,8 @@ declare function calGetEvents(startMs?: number, endMs?: number): Promise<{
 // Audio Player Module (Native)
 declare function getAudioPlayers(): string[];
 declare function audioGetState(playerName: string): any;
-declare function audioLoad(playerName: string, url: string): void;
+declare function audioLoad(playerName: string, url: string, title?: string, subtitle?: string, artworkUrl?: string): void;
+declare function audioSetMetadata(playerName: string, title?: string, subtitle?: string, artworkUrl?: string): void;
 declare function audioPlay(playerName: string): void;
 declare function audioPause(playerName: string): void;
 declare function audioStop(playerName: string): void;

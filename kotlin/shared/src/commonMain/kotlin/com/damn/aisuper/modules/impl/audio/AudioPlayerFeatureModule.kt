@@ -55,7 +55,20 @@ class AudioPlayerFeatureModule(
         when (command) {
             "load" -> {
                 val url = args.firstOrNull()?.jsonPrimitiveContentOrNull() ?: return true
+                val title = args.stringAt(1)
+                val subtitle = args.stringAt(2)
+                val artworkUrl = args.stringAt(3)
+                if (title != null || subtitle != null || artworkUrl != null) {
+                    player.setMetadata(title, subtitle, artworkUrl)
+                }
                 player.load(url)
+            }
+            "setMetadata" -> {
+                player.setMetadata(
+                    title = args.stringAt(0),
+                    subtitle = args.stringAt(1),
+                    artworkUrl = args.stringAt(2)
+                )
             }
             "play" -> player.play()
             "pause" -> player.pause()
@@ -85,7 +98,24 @@ class AudioPlayerFeatureModule(
         context.registerFunction("audioLoad") { args ->
             val playerName = args.stringAt(0) ?: return@registerFunction JsonNull
             val url = args.stringAt(1) ?: return@registerFunction JsonNull
-            module.player(playerName)?.load(url)
+            val title = args.stringAt(2)
+            val subtitle = args.stringAt(3)
+            val artworkUrl = args.stringAt(4)
+            val player = module.player(playerName) ?: return@registerFunction JsonNull
+            if (title != null || subtitle != null || artworkUrl != null) {
+                player.setMetadata(title, subtitle, artworkUrl)
+            }
+            player.load(url)
+            JsonNull
+        }
+
+        context.registerFunction("audioSetMetadata") { args ->
+            val playerName = args.stringAt(0) ?: return@registerFunction JsonNull
+            module.player(playerName)?.setMetadata(
+                title = args.stringAt(1),
+                subtitle = args.stringAt(2),
+                artworkUrl = args.stringAt(3)
+            )
             JsonNull
         }
 
@@ -141,6 +171,9 @@ class AudioPlayerFeatureModule(
         context.updateValue("$prefix.positionMs", JsonPrimitive(state.positionMs))
         context.updateValue("$prefix.durationMs", state.durationMs?.let(::JsonPrimitive) ?: JsonNull)
         context.updateValue("$prefix.error", state.error?.let(::JsonPrimitive) ?: JsonNull)
+        context.updateValue("$prefix.title", state.title?.let(::JsonPrimitive) ?: JsonNull)
+        context.updateValue("$prefix.subtitle", state.subtitle?.let(::JsonPrimitive) ?: JsonNull)
+        context.updateValue("$prefix.artworkUrl", state.artworkUrl?.let(::JsonPrimitive) ?: JsonNull)
     }
 
     private fun dispatchStateEvent(playerName: String, state: AudioPlayerState) {
@@ -165,6 +198,9 @@ class AudioPlayerFeatureModule(
             put("positionMs", JsonPrimitive(state.positionMs))
             put("durationMs", state.durationMs?.let(::JsonPrimitive) ?: JsonNull)
             put("error", state.error?.let(::JsonPrimitive) ?: JsonNull)
+            put("title", state.title?.let(::JsonPrimitive) ?: JsonNull)
+            put("subtitle", state.subtitle?.let(::JsonPrimitive) ?: JsonNull)
+            put("artworkUrl", state.artworkUrl?.let(::JsonPrimitive) ?: JsonNull)
         }
     }
 }
@@ -175,6 +211,7 @@ object AudioPlayerFeatureModuleFactory : FeatureModuleFactory {
         "getAudioPlayers",
         "audioGetState",
         "audioLoad",
+        "audioSetMetadata",
         "audioPlay",
         "audioPause",
         "audioStop",
@@ -205,5 +242,3 @@ private fun JsonElement.jsonPrimitiveContentOrNull(): String? {
         null
     }
 }
-
-

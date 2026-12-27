@@ -35,48 +35,63 @@ async function search(stationApiBase, stationLimit, query) {
         };
     }
 
-    var stations = [];
+    var httpsStations = [];
+    var httpStations = [];
     for (var i = 0; i < stationsRaw.length; i = i + 1) {
         var s = stationsRaw[i];
-        var name = s.name;
-        if (name == undefined || name == null || name == "") {
+        var name = trimStr(s.name);
+        if (name == "") {
             name = "Unnamed station";
         }
 
-        var streamUrl = s.url_resolved;
-        if (streamUrl == undefined || streamUrl == null || streamUrl == "") {
-            streamUrl = s.url;
+        var resolvedUrl = trimStr(s.url_resolved);
+        var rawUrl = trimStr(s.url);
+        var streamUrl = resolvedUrl;
+        if (streamUrl == "") {
+            streamUrl = rawUrl;
+        } else if (streamUrl.toLowerCase().indexOf("http://") == 0 && rawUrl.toLowerCase().indexOf("https://") == 0) {
+            streamUrl = rawUrl;
         }
 
-        if (streamUrl == undefined || streamUrl == null || streamUrl == "") {
+        if (streamUrl == "") {
             continue;
         }
 
-        var subtitle = "";
-        if (s.country != undefined && s.country != null && s.country != "") {
-            subtitle = s.country;
-        }
-        if (s.codec != undefined && s.codec != null && s.codec != "") {
-            if (subtitle == "") {
-                subtitle = s.codec;
-            } else {
-                subtitle = subtitle + " | " + s.codec;
-            }
-        }
+        var isHttps = streamUrl.toLowerCase().indexOf("https://") == 0;
+        var country = trimStr(s.country);
+        var codec = trimStr(s.codec);
+        var parts = [];
+        if (country != "") parts.push(country);
+        if (codec != "") parts.push(codec);
+        if (!isHttps) parts.push("HTTP");
+        var subtitle = parts.join(" • ");
 
-        stations.push({
+        var station = {
             "name": name,
             "subtitle": subtitle,
             "streamUrl": streamUrl,
-            "favicon": s.favicon
-        });
+            "favicon": trimStr(s.favicon),
+            "isHttps": isHttps
+        };
+
+        if (isHttps) {
+            httpsStations.push(station);
+        } else {
+            httpStations.push(station);
+        }
     }
 
+    var stations = httpsStations.concat(httpStations);
     return {
         "ok": true,
         "stations": stations,
-        "total": stationsRaw.length
+        "total": stations.length
     };
+}
+
+function trimStr(value) {
+    if (value == undefined || value == null) return "";
+    return ("" + value).replace(/^\s+|\s+$/g, "");
 }
 
 // Declare exported functions to the host runtime

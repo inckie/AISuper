@@ -52,6 +52,7 @@ import com.damn.aisuper.layout.TextWidget
 import com.damn.aisuper.layout.UnknownWidget
 import com.damn.aisuper.layout.Widget
 import com.damn.aisuper.layout.applyStyleRule
+import com.damn.aisuper.layout.frontend.AudioPlayerCard
 import com.damn.aisuper.layout.normalizeImageDataUri
 import com.damn.aisuper.layout.booleanOrNull
 import com.damn.aisuper.layout.childModifier
@@ -365,22 +366,14 @@ fun RenderWidget(
         }
 
         is AudioPlayerWidget -> {
-            val prefix = "${widget.player}.media"
-            val phase = values["$prefix.state"]?.stringOrNull() ?: "idle"
-            val position = values["$prefix.positionMs"]?.stringOrNull() ?: "0"
-            val textColor = parseColorOrNull(style.textColor) ?: Color.Unspecified
-
-            Column(modifier = modifier.then(widget.layoutModifier()).applyStyleRule(style)) {
-                Text("${widget.title}: $phase", color = textColor)
-                Text("Position: ${position}ms", color = textColor)
-                Row {
-                    Button(text = "Play", onClick = { onModuleCommand("audioPlayer", widget.player, "play", emptyList()) })
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Button(text = "Pause", onClick = { onModuleCommand("audioPlayer", widget.player, "pause", emptyList()) })
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Button(text = "Stop", onClick = { onModuleCommand("audioPlayer", widget.player, "stop", emptyList()) })
-                }
-            }
+            AudioPlayerCard(
+                widget = widget,
+                values = values,
+                style = style,
+                styleSheet = styleSheet,
+                modifier = modifier,
+                onModuleCommand = onModuleCommand
+            )
         }
 
         is DropdownWidget -> {
