@@ -12,6 +12,8 @@ import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.Logger
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.cio.CIO
@@ -26,6 +28,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+import java.security.MessageDigest
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
@@ -60,7 +63,8 @@ data class McpError(
  * @wk-tags kotlin, mcp, server
  * @wk-categories ai-harness-skill
  *
- * Exposes the AISuper runtime to an AI agent via the MCP protocol.
+ * Exposes the AISuper runtime to an AI agent via the MCP protocol. Every HTTP request needs the [token],
+ * because applets are untrusted and can send requests to 127.0.0.1 too.
  */
 class McpServer(
     private val applet: Applet,
@@ -71,8 +75,14 @@ class McpServer(
     /** Manifest path that `applet_reload` loads. */
     val entryPath: String = "applet.json",
     /** Adds the `mock_*` tools. Leave it out in a release build. */
-    allowMocks: Boolean = false
+    allowMocks: Boolean = false,
+    /** Clients send it as `?token=` or as a bearer token. Never give it to the applet. */
+    private val token: String = newToken()
 ) {
+    init {
+        require(token.isNotBlank()) { "The MCP token is empty" }
+    }
+
     private var windowFocusHandler: (() -> Unit)? = null
     private var windowResizeHandler: ((Int, Int) -> Unit)? = null
     private var windowTapHandler: ((Int, Int) -> Unit)? = null
@@ -217,9 +227,18 @@ class McpServer(
                 anyHost()
                 allowHeader(HttpHeaders.ContentType)
                 allowHeader("Mcp-Session-Id")
+                allowHeader(HttpHeaders.Authorization)
                 allowMethod(HttpMethod.Options)
                 allowMethod(HttpMethod.Post)
                 allowMethod(HttpMethod.Get)
+            }
+            intercept(ApplicationCallPipeline.Call) { // after CORS, which answers the question of a browser, and before the routes
+                val given = call.request.queryParameters["token"]
+                    ?: call.request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+                if (!MessageDigest.isEqual(given.orEmpty().toByteArray(), token.toByteArray())) {
+                    call.respondText("Wrong or missing token. Use the full URL that AISuper shows.", status = HttpStatusCode.Unauthorized)
+                    finish()
+                }
             }
             routing {
                 // SSE Endpoint for standard MCP
@@ -234,7 +253,7 @@ class McpServer(
                     try {
                         call.respondTextWriter(contentType = ContentType.Text.EventStream) {
                             write("event: endpoint\n")
-                            write("data: http://127.0.0.1:$port/mcp?sessionId=$sessionId\n\n")
+                            write("data: http://127.0.0.1:$port/mcp?sessionId=$sessionId&token=${token.encodeURLParameter()}\n\n")
                             flush()
 
                             for (message in channel) {
@@ -320,6 +339,7 @@ class McpServer(
         scope.launch {
             try {
                 delay(500.milliseconds)
+                // Without the token: the applet must not get it.
                 applet.updateValue("mcp_url", JsonPrimitive("http://127.0.0.1:$port/sse"))
                 Logger.i("Harness") { "MCP Server started on http://0.0.0.0:$port/sse" }
             } catch (e: Exception) {
@@ -489,5 +509,10 @@ class McpServer(
         val resultLogs = filtered.drop(offset).take(limit)
 
         return HarnessSurface.formatLogEntries(resultLogs)
+    }
+
+    companion object {
+        /** 122 random bits from a [java.security.SecureRandom]. */
+        fun newToken(): String = UUID.randomUUID().toString()
     }
 }

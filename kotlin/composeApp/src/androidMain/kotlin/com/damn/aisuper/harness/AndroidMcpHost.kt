@@ -37,7 +37,8 @@ import java.util.concurrent.TimeUnit
  *
  * Hosts [McpServer] on Android (debug and release). Off by default; the picker switch persists in SharedPreferences.
  * Edits live in an in-memory [OverlayFs] until `fs_commit` writes them to the applet folder.
- * Connect over Wi-Fi at `http://<device-ip>:8081/sse`, or `adb forward tcp:8081 tcp:8081` and `http://127.0.0.1:8081/sse`.
+ * Connect over Wi-Fi with the URL from the settings, or `adb forward tcp:8081 tcp:8081` and the same URL at `127.0.0.1`.
+ * The URL contains the access token, which stays the same so that clients keep working.
  */
 class AndroidMcpHost(
     private val context: Context,
@@ -54,10 +55,14 @@ class AndroidMcpHost(
     var overlay: OverlayFs? = null
         private set
 
+    private val token by lazy {
+        prefs.getString("token", null) ?: McpServer.newToken().also { prefs.edit().putString("token", it).apply() }
+    }
+
     private val enabled get() = prefs.getBoolean("enabled", false)
 
     val state: McpUiState
-        get() = McpUiState(enabled, running = server?.isRunning == true, url = deviceIp()?.let { "http://$it:$port/sse" })
+        get() = McpUiState(enabled, running = server?.isRunning == true, url = deviceIp()?.let { "http://$it:$port/sse?token=$token" })
 
     /** Turning off stops the server; turning on takes effect on the next folder applet open. */
     fun setEnabled(value: Boolean) {
@@ -84,7 +89,7 @@ class AndroidMcpHost(
         val overlay = OverlayFs(base).also { this.overlay = it }
         val applet = Applet(engineFactory = { createAppJSEngine("app-ui") }, resourceLoader = overlay)
         val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        server = McpServer(applet, port, logBuffer, overlay, session.entry.entryPath, allowMocks = isDebugBuild)
+        server = McpServer(applet, port, logBuffer, overlay, session.entry.entryPath, allowMocks = isDebugBuild, token = token)
         if (enabled && base !is ZipFs) {
             runCatching { server?.start() }
                 .onFailure { Logger.e("MCP", throwable = it) { "Failed to start MCP server: ${it.message}" } }

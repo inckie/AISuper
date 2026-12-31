@@ -116,7 +116,7 @@ private fun McpCard(mcp: McpUiState, onToggle: (Boolean) -> Unit) {
                     }
                 }
                 Text(
-                    text = "While on, anyone on this network can read and edit applet files.",
+                    text = "Anyone on this network who has this address can read and edit applet files. Keep it private.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
