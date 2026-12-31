@@ -16,6 +16,7 @@
  * - **Networking & Storage**: `httpGet`, `httpPost`, `httpRequestRaw`, `storageGet/Put`, `persistentStorageGet/Put`.
  */
 import { SyncRpcClient } from '../sync_rpc.js';
+import { xmlParse } from '../shared/xml.js';
 
 let syncClient = null;
 let appletContext = { appletId: '', featureId: '' };
@@ -248,9 +249,7 @@ function setupGlobals(moduleProxies = []) {
     }
   };
 
-  globalThis.xmlParse = function (str) {
-    return syncClient.call('xmlParse', [str]);
-  };
+  globalThis.xmlParse = xmlParse;
 
   // Safe console shim
   const origConsole = globalThis.console || {};

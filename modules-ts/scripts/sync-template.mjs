@@ -15,7 +15,7 @@ const toJavaScript = (source, name) =>
   stripTypeScriptTypes(source).replace(/^\/\*\*[\s\S]*?\*\/\s*/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimStart();
 
 const filesToSync = [
-  ...["permissions", "nativeModules"].map((name) => ({
+  ...["permissions", "nativeModules", "xml"].map((name) => ({
     src: path.join(repoRoot, "packages", "rpc-core-ts", "src", `${name}.ts`),
     dest: path.join(repoRoot, "tinyjs-app", "src", "backend", "shared", `${name}.js`),
     convert: (source) => toJavaScript(source, `${name}.ts`)
@@ -26,7 +26,12 @@ const filesToSync = [
   },
   {
     src: path.join(modulesTsRoot, "polyfills.ts"),
-    dest: path.join(templateRoot, "typescript", "polyfills.ts")
+    dest: path.join(templateRoot, "typescript", "polyfills.ts"),
+    convert: (source) => source.replace("../packages/rpc-core-ts/src/xml.ts", "./xml.ts")
+  },
+  {
+    src: path.join(repoRoot, "packages", "rpc-core-ts", "src", "xml.ts"),
+    dest: path.join(templateRoot, "typescript", "xml.ts")
   },
   {
     src: path.join(modulesTsRoot, "test-setup.ts"),

@@ -181,7 +181,7 @@ private val ANY_ARGS = listOf(ParamDescriptor("args", ParameterType.ARRAY, "Posi
  * This keeps all JS-module-specific logic out of Feature.
  */
 class JsModuleFeatureModuleFactory(
-    private val engineFactory: suspend () -> AppJSEngine,
+    private val engineFactory: suspend (String) -> AppJSEngine,
     private val resourceLoader: AppletResourceLoader,
     private val allDefinitions: List<ModuleDefinition>,
     private val factoriesByType: Map<String, FeatureModuleFactory>
@@ -198,7 +198,7 @@ class JsModuleFeatureModuleFactory(
             JsModuleRuntime(
                 id = definition.name,
                 definition = jsDef,
-                engine = engineFactory(),
+                engine = engineFactory(definition.name),
                 resourceLoader = resourceLoader
             ).also { it.load() }
         }

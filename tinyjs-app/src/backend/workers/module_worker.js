@@ -13,6 +13,8 @@
  * - **Export Declaration**: Modules declare callable functions via `registerExports(moduleName, [functions...])`.
  * - **Host RPC Bridge**: Storage and networking calls route through `sendHostRpc` to the host session.
  */
+import { xmlParse } from '../shared/xml.js';
+
 let appletContext = { appletId: '', moduleName: '' };
 const pendingHostRpcs = new Map();
 
@@ -174,9 +176,7 @@ function setupGlobals() {
     }
   };
 
-  globalThis.xmlParse = function (str) {
-    return sendHostRpc('xmlParse', [str]);
-  };
+  globalThis.xmlParse = xmlParse;
 
   globalThis.consoleLog = function (...args) {
     console.log(...args);

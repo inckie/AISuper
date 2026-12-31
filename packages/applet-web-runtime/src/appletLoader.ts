@@ -74,22 +74,19 @@ async function loadBundleInternal(app: AppletSourceDescriptor): Promise<AppletBu
 
   const tasks: Promise<void>[] = [];
 
-  // 1. Styles (load light & dark plus any declared defaultStyle)
+  // 1. Styles: all, because the applet can list and choose them
   if (manifest.styles) {
     for (const [styleKey, styleDef] of Object.entries(manifest.styles)) {
       if (!styleDef?.file) continue;
-      // Load light, dark, and defaultStyle eagerly; others can be fetched if needed
-      if (styleKey === 'light' || styleKey === 'dark' || styleKey === manifest.defaultStyle) {
-        tasks.push(
-          fetchJsonWithFallback<StyleSheet>(baseUrl, styleDef.file)
-            .then((sheet) => {
-              styles[styleKey] = sheet;
-            })
-            .catch(() => {
-              // Optional style sheet missing
-            })
-        );
-      }
+      tasks.push(
+        fetchJsonWithFallback<StyleSheet>(baseUrl, styleDef.file)
+          .then((sheet) => {
+            styles[styleKey] = sheet;
+          })
+          .catch(() => {
+            // Optional style sheet missing
+          })
+      );
     }
   }
 
