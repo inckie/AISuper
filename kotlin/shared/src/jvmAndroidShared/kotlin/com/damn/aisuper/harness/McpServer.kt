@@ -180,7 +180,11 @@ class McpServer(
     private val harnessSurface = ReflectiveRpcSurface(
         HarnessSurface(applet = applet, scope = scope, logBuffer = logBuffer, server = this)
     )
-    private val mockSurface = if (allowMocks) ReflectiveRpcSurface(MockSurface(MockRegistry().also { applet.mocks = it })) else null
+    private val mockSurface = if (allowMocks) ReflectiveRpcSurface(MockSurface(MockRegistry().also { applet.mocks = it }) {
+        val manifest = applet.currentManifest.value
+        listOfNotNull(manifest?.modules).plus(manifest?.features?.values.orEmpty().map { it.modules })
+            .flatten().filter { it.type == "jsModule" }.map { it.name }.toSet()
+    }) else null
     private val toolSurfaces = listOfNotNull(harnessSurface, mockSurface)
     private val rpcRegistry = SurfaceRegistry().apply { toolSurfaces.forEach(::register) }
     private val rpcRouter = RpcRouter(rpcRegistry)

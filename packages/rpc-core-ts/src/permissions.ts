@@ -83,6 +83,16 @@ export function requiredPermission(method: ProtectedMethod): string | null {
   return sensitivity === 'normal' ? null : `${method.qualifiedName.split('.')[0]}.${sensitivity}`;
 }
 
+/** Of a function that does not say what it takes. */
+const ANY_ARGS: ParamDescriptor[] = [{ name: 'args', type: 'array', description: 'Positional arguments array', required: false, position: 0 }];
+
+/** The arguments by name; those of a function that does not name them are in `args`. */
+export function namedArgs({ parameters }: MethodDescriptor, args: unknown[]): Record<string, unknown> {
+  if (parameters === ANY_ARGS) return { args };
+  const names = [...parameters].sort((a, b) => a.position - b.position).map((it) => it.name);
+  return Object.fromEntries(names.slice(0, args.length).map((name, index) => [name, args[index]]));
+}
+
 /** Reads the list that a JS module gives to `registerExports`: names, or objects that also describe the function. */
 export function describeExports(moduleName: string, exported: unknown): MethodDescriptor[] {
   const methods = new Map<string, MethodDescriptor>();
@@ -94,7 +104,7 @@ export function describeExports(moduleName: string, exported: unknown): MethodDe
       ? spec.parameters
           .filter((param: any) => param && typeof param.name === 'string')
           .map((param: any, position: number) => ({ description: '', required: true, position, ...param, type: param.type || 'string' }))
-      : [{ name: 'args', type: 'array', description: 'Positional arguments array', required: false, position: 0 }];
+      : ANY_ARGS;
     const sensitivity = sensitivityOf(spec);
     methods.set(name, {
       name,

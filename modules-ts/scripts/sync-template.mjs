@@ -11,7 +11,7 @@ const templateRoot = path.join(repoRoot, "template");
 
 /** TinyJS runs the sources as they are, so it gets JavaScript. Without the first comment, which is a wiki page. */
 const toJavaScript = (source, name) =>
-  `// A copy of packages/rpc-core-ts/src/${name}. Do not edit: run \`npm run sync-template\` in modules-ts.\n` +
+  `// A copy of packages/${name}. Do not edit: run \`npm run sync-template\` in modules-ts.\n` +
   stripTypeScriptTypes(source).replace(/^\/\*\*[\s\S]*?\*\/\s*/, "").replace(/ from '(\.\/\w+)'/g, " from '$1.js'")
     .replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimStart();
 
@@ -19,8 +19,13 @@ const filesToSync = [
   ...["permissions", "nativeModules", "xml", "storageScope", "osModule", "appletScript", "appletCore"].map((name) => ({
     src: path.join(repoRoot, "packages", "rpc-core-ts", "src", `${name}.ts`),
     dest: path.join(repoRoot, "tinyjs-app", "src", "backend", "shared", `${name}.js`),
-    convert: (source) => toJavaScript(source, `${name}.ts`)
+    convert: (source) => toJavaScript(source, `rpc-core-ts/src/${name}.ts`)
   })),
+  {
+    src: path.join(repoRoot, "packages", "diagnostics-ts", "src", "mocking.ts"),
+    dest: path.join(repoRoot, "tinyjs-app", "dev", "mocking.js"),
+    convert: (source) => toJavaScript(source, "diagnostics-ts/src/mocking.ts")
+  },
   {
     src: path.join(modulesTsRoot, "types", "runtime-globals.d.ts"),
     dest: path.join(templateRoot, "typescript", "types", "runtime-globals.d.ts")

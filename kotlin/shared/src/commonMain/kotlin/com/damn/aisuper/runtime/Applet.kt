@@ -71,7 +71,7 @@ class Applet(
 
     val modalHost: ModalHostState = DefaultModalHostState()
 
-    /** Answers native calls instead of the device. Only the test harness of a debug build or the desktop sets it. */
+    /** Answers calls of the scripts instead of the real function. Only the test harness of a debug build or the desktop sets it. */
     var mocks: MockRegistry? = null
 
     private val _currentManifest = MutableStateFlow<AppletManifest?>(null)
@@ -224,7 +224,7 @@ class Applet(
             JsonNull
         }
 
-        val confirmHandler: suspend (List<JsonElement>) -> JsonElement = { args ->
+        val confirmHandler: suspend (List<JsonElement>) -> JsonElement = confirmHandler@{ args ->
             val firstArg = args.firstOrNull()
             val title: String
             val message: String
@@ -246,6 +246,16 @@ class Applet(
                 isDestructive = args.getOrNull(4)?.jsonPrimitive?.booleanOrNull ?: false
             }
 
+            val asked = buildJsonObject {
+                put("title", JsonPrimitive(title))
+                put("message", JsonPrimitive(message))
+                put("confirmText", JsonPrimitive(confirmText))
+                put("cancelText", JsonPrimitive(cancelText))
+                put("isDestructive", JsonPrimitive(isDestructive))
+            }
+            // Only here: no rule answers a permission question.
+            mocks?.answer("confirm", asked)?.let { return@confirmHandler JsonPrimitive(it == JsonPrimitive(true)) }
+
             val result = modalHost.showConfirmation(
                 title = title,
                 message = message,
@@ -261,7 +271,7 @@ class Applet(
         engine.registerSuspendFunction("confirmation", confirmHandler)
 
         // Storage bindings are registered via extension to keep argument parsing logic in one place.
-        engine.registerStorageBindings(storage)
+        engine.registerStorageBindings(storage) { mocks }
         return engine
     }
 
