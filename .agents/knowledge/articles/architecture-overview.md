@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-12-25T23:25:01.784057+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - architecture
 - overview
@@ -64,6 +64,7 @@ The **pure logic core** – no server wiring, and no UI, see [[law-thin-renderer
 | `engine/` | `AppJSEngine` interface, `KeightJSEngine` / `QuickJS` engines, `createAppJSEngine()` expect/actual, `JsonBridgeConversion` |
 | `layout/` | Serializable widget model: `Widget` union, `LayoutRoot`, `StyleSheet`, `StyleRule`, `StyleTokens` |
 | `modal/` | Decoupled modal system: `ModalRequest`, `ConfirmationRequest`, `ModalHostState`, `DefaultModalHostState` (see [[modal-dialog-system|Modal Dialog System]]) |
+| `permissions/` | What each applet may do: `AppletPermissions`, `PermissionStore`, `SavedPermissions` (see [[applet-permissions|Applet Permissions]]) |
 | `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `os` (battery, locale, theme, network state, writing the clipboard), `calendar` (Android), `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
 | `storage/` | Re-exports/binds shared `StateStorage`, `ScopedStateStorage`, `PersistentStateStorage`, `CompositeStateStorage` from `packages/rpc-core` (see [[state-management-and-persistence|State Management and Persistence]]) |
 
@@ -113,7 +114,7 @@ A **headless HTTP server** that runs applets server-side and exposes them over R
 
 The state message, `HeadlessSessionSnapshot`, is in `:shared` (`SessionSnapshot.kt`), because the C++ bridge sends the same one. The web client describes it by hand in `packages/applet-web-runtime/src/types.ts`. Both sides are tested against one recorded message, `packages/applet-web-runtime/tests/session-message.json`: a new field needs a change in all three.
 
-Entry point: `ServerMain.kt` (`GET /health`, `POST /sessions`, `GET /sessions`, `GET /sessions/{id}/state`, `POST /sessions/{id}/action`, `POST /sessions/{id}/value`, `POST /sessions/{id}/module-command`, `POST /sessions/{id}/modal-response`, `GET /sessions/{id}/events`).
+Entry point: `ServerMain.kt` (`GET /health`, `POST /sessions`, `GET /sessions`, `GET /sessions/{id}/state`, `POST /sessions/{id}/action`, `POST /sessions/{id}/value`, `POST /sessions/{id}/module-command`, `POST /sessions/{id}/modal-response`, `GET /sessions/{id}/events`, `GET /permissions`, `POST /permissions`).
 
 ### `client-react/`  *(Vite + React + TypeScript)*
 **Browser UI** that connects to `:server` via `src/api.ts` + `src/App.tsx`, delegating declarative widget rendering, shared layout types, and JSON helpers to **`@aisuper/applet-web-runtime`** (`packages/applet-web-runtime`) and RPC transport utilities to **`@aisuper/rpc-core`** (`packages/rpc-core-ts`).

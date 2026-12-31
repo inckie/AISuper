@@ -3,7 +3,7 @@ categories:
 - architecture
 created: '2026-11-08T04:01:32.145297+00:00'
 id: tinyjs-runtime
-modified: '2026-11-14T03:01:23.817704+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - tinyjs
 - quickjs
@@ -66,7 +66,7 @@ AISuper applets separate UI presentation (Features) from reusable business logic
 ### 3.2. Applet-Scoped JS Module Isolates
 - Declared in `applet.json` under `manifest.modules` or `feature.modules` (`type: "jsModule"`).
 - Spawned once per applet and **retained across feature transitions**. Module heaps and variables (e.g. `currentUser`) persist in memory throughout the user session.
-- Modules export callable methods using `registerExports(moduleName, [functionNames...])`.
+- Modules export callable methods using `registerExports(moduleName, [functions...])`, with names or descriptions. The host session checks [[applet-permissions]] before it runs a protected one.
 - The host session creates dynamic `${moduleName}_${functionName}` proxy functions in the active feature isolate, bridging calls synchronously across isolates.
 
 ---
