@@ -6,10 +6,10 @@
  *
  * # JS Module Worker Isolate
  *
- * Runs applet-level JS modules (e.g. `auth`, `armada_api`, `security`, `kids_tracker`) in long-lived isolates.
+ * Runs one JS module (e.g. `auth`, `armada_api`, `security`, `kids_tracker`) in its own isolate.
  *
  * ## Key Characteristics
- * - **Applet Scope**: Retained in memory across feature navigations; does not terminate when features switch.
+ * - **Lifetime**: Ends with its feature. A module that the manifest declares for the whole applet stays when features switch.
  * - **Export Declaration**: Modules declare callable functions via `registerExports(moduleName, [functions...])`.
  * - **Host RPC Bridge**: Storage and networking calls route through `sendHostRpc` to the host session.
  */

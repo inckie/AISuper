@@ -50,23 +50,23 @@ function initialize() {
     setValue("menuButtons", widgets);
 }
 
-function changeTheme(themeId) {
+async function changeTheme(themeId) {
     if (themeId == undefined || themeId == null || themeId == "") {
         return;
     }
 
-    var applied = setCurrentTheme(themeId);
+    var applied = await setCurrentTheme(themeId);
     if (applied) {
         setValue("themePicker", themeId);
     }
 }
 
-function changeFramework(frameworkId) {
+async function changeFramework(frameworkId) {
     if (frameworkId == undefined || frameworkId == null || frameworkId == "") {
         return;
     }
 
-    var applied = setCurrentFramework(frameworkId);
+    var applied = await setCurrentFramework(frameworkId);
     if (applied) {
         setValue("frameworkPicker", frameworkId);
     }

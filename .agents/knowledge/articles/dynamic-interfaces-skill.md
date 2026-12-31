@@ -237,7 +237,7 @@ To create clean dashboards and structured tabular data (like weather forecasts, 
 The JS engine exposes the following global synchronization functions inside features:
 
 ### `getValue(key: string): any`
-Retrieves a value from the feature's active UI state values dictionary.
+Retrieves a value from the feature's active UI state values dictionary, or `""` when there is none. Each feature starts with empty values.
 
 ### `setValue(key: string, value: any): void`
 Sets a value in the feature's UI values dictionary. Renders and binds the update to UI components matching the `key` ID reactively.
