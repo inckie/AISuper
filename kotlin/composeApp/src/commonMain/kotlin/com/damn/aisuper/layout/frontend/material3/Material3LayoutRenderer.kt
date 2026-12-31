@@ -65,6 +65,7 @@ import com.damn.aisuper.layout.TextWidget
 import com.damn.aisuper.layout.UnknownWidget
 import com.damn.aisuper.layout.Widget
 import com.damn.aisuper.layout.applyStyleRule
+import com.damn.aisuper.layout.frontend.AudioPlayerCard
 import com.damn.aisuper.layout.normalizeImageDataUri
 import com.damn.aisuper.layout.booleanOrNull
 import com.damn.aisuper.layout.childModifier
@@ -397,33 +398,14 @@ fun RenderWidget(
         }
 
         is AudioPlayerWidget -> {
-            val prefix = "${widget.player}.media"
-            val phase = values["$prefix.state"]?.stringOrNull() ?: "idle"
-            val position = values["$prefix.positionMs"]?.stringOrNull() ?: "0"
-            val textColor = parseColorOrNull(style.textColor)
-
-            Column(modifier = modifier.then(widget.layoutModifier()).applyStyleRule(style)) {
-                if (textColor != null) {
-                    Text("${widget.title}: $phase", color = textColor)
-                    Text("Position: ${position}ms", color = textColor)
-                } else {
-                    Text("${widget.title}: $phase")
-                    Text("Position: ${position}ms")
-                }
-                Row {
-                    Button(onClick = { onModuleCommand("audioPlayer", widget.player, "play", emptyList()) }) {
-                        Text("Play")
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Button(onClick = { onModuleCommand("audioPlayer", widget.player, "pause", emptyList()) }) {
-                        Text("Pause")
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Button(onClick = { onModuleCommand("audioPlayer", widget.player, "stop", emptyList()) }) {
-                        Text("Stop")
-                    }
-                }
-            }
+            AudioPlayerCard(
+                widget = widget,
+                values = values,
+                style = style,
+                styleSheet = styleSheet,
+                modifier = modifier,
+                onModuleCommand = onModuleCommand
+            )
         }
 
         is DropdownWidget -> {

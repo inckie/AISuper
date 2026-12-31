@@ -260,6 +260,9 @@ object AndroidAppletScanner {
         return resolveRef(context, ref)
     }
 
+    private fun isArchiveName(name: String): Boolean =
+        name.endsWith(".zip", ignoreCase = true) || name.endsWith(".aisuper", ignoreCase = true)
+
     private fun scanLocalDirectory(directory: File): List<AppletEntry> {
         if (!directory.isDirectory) return emptyList()
         val entries = mutableListOf<AppletEntry>()
@@ -267,7 +270,7 @@ object AndroidAppletScanner {
             runCatching {
                 when {
                     child.isDirectory -> resolveLocalDirectory(child)
-                    child.isFile && child.extension.equals("zip", ignoreCase = true) -> resolveLocalZip(child)
+                    child.isFile && isArchiveName(child.name) -> resolveLocalZip(child)
                     else -> null
                 }
             }.getOrNull()?.let(entries::add)
@@ -336,7 +339,7 @@ object AndroidAppletScanner {
             runCatching {
                 when {
                     child.isDirectory -> resolveSafDirectory(context, treeUri, child.documentId, child.displayName)
-                    child.displayName.endsWith(".zip", ignoreCase = true) -> {
+                    isArchiveName(child.displayName) -> {
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.documentId)
                         val loc = context.contentResolver.openInputStream(docUri)?.use { inspectZipInputStream(it) }
                             ?: return@runCatching null

@@ -6,11 +6,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
 
     <application
         android:label="AISuper"
-        android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name="com.damn.aisuper.MainActivity"
@@ -25,7 +26,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 1. Handle common ZIP MIME types regardless of file name / path -->
+            <!-- 1. Handle custom AISuper MIME types regardless of file name / path -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -34,9 +35,12 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/vnd.aisuper" />
+                <data android:mimeType="application/x-aisuper" />
+                <data android:mimeType="application/aisuper" />
             </intent-filter>
 
-            <!-- 2. Handle generic MIME types with specific extensions (.zip) -->
+            <!-- 2. Handle generic MIME types with .aisuper extension -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -47,14 +51,26 @@
 
                 <!-- pathSuffix works reliably on Android 12+ -->
                 <data android:pathSuffix=".zip" />
+                <data android:pathSuffix=".aisuper" />
+                <data android:pathSuffix=".AISUPER" />
 
                 <!-- pathPattern workarounds for Android < 12 (multiple dots issue) -->
                 <data android:pathPattern=".*\\.zip" />
                 <data android:pathPattern=".*\\..*\\.zip" />
                 <data android:pathPattern=".*\\..*\\..*\\.zip" />
+                <data android:pathPattern=".*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.AISUPER" />
             </intent-filter>
 
-            <!-- 3. Handle specific extensions when file manager provides no MIME type at all -->
+            <!-- 3. Handle .aisuper extension when file manager provides no MIME type at all -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -63,10 +79,22 @@
                 <data android:scheme="file" android:host="*" />
 
                 <data android:pathSuffix=".zip" />
+                <data android:pathSuffix=".aisuper" />
+                <data android:pathSuffix=".AISUPER" />
 
                 <data android:pathPattern=".*\\.zip" />
                 <data android:pathPattern=".*\\..*\\.zip" />
                 <data android:pathPattern=".*\\..*\\..*\\.zip" />
+                <data android:pathPattern=".*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.aisuper" />
+                <data android:pathPattern=".*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.AISUPER" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.AISUPER" />
             </intent-filter>
 
             <intent-filter>
@@ -113,6 +141,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/aisuper_widget_info" />
         </receiver>
+
+        <!-- Background audio playback service with system media controls -->
+        <service
+            android:name="com.damn.aisuper.modules.impl.audio.AudioPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

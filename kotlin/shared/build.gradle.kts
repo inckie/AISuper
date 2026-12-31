@@ -81,7 +81,6 @@ kotlin {
 
         androidMain {
             dependsOn(quickjsMain)
-            dependsOn(composeAudioMain)
             if (hasSamsungHealthSdk) {
                 kotlin.srcDir("src/androidSamsungHealthEnabled/kotlin")
             }
@@ -96,6 +95,9 @@ kotlin {
                 implementation(libs.androidx.core)
                 implementation(libs.androidx.activity)
                 implementation(libs.ktor.client.android)
+                implementation(libs.media3.exoplayer)
+                implementation(libs.media3.exoplayer.hls)
+                implementation(libs.media3.session)
                 if (hasSamsungHealthSdk) {
                     compileOnly(files(samsungHealthAar))
                 }
