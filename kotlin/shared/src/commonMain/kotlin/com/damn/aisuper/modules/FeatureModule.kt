@@ -18,7 +18,12 @@ import kotlinx.serialization.json.JsonPrimitive
 
 interface FeatureModule {
     suspend fun attach(context: FeatureModuleContext)
+
+    /** The feature ends. A module of the applet itself is then attached to the next feature, so what must go on stays. */
     fun detach()
+
+    /** The module is not used again: called once, after [detach]. */
+    fun close() {}
 }
 
 interface NativeCommandFeatureModule {
@@ -39,8 +44,6 @@ interface FeatureModuleFactory {
         mapOf("success" to JsonPrimitive(false), "error" to JsonPrimitive(PERMISSION_DENIED))
     )
     suspend fun create(definition: ModuleDefinition): FeatureModule
-    /** Release any resources held by this factory. */
-    fun close() {}
 }
 
 const val PERMISSION_DENIED = "Permission denied by the user"
@@ -75,14 +78,33 @@ interface FeatureModuleContext {
         get() = null
 }
 
+/** The modules in `modules` of the manifest itself. Each is made for the first feature, and lives as long as the applet. */
+class AppletModules(
+    val definitions: List<ModuleDefinition>,
+    private val factories: Map<String, FeatureModuleFactory>
+) {
+    private val modules = mutableMapOf<String, FeatureModule>()
+
+    suspend fun get(definition: ModuleDefinition): FeatureModule =
+        modules.getOrPut(definition.name) { factories.getValue(definition.type).create(definition) }
+
+    fun close() {
+        modules.values.forEach { it.close() }
+        modules.clear()
+    }
+}
+
 class FeatureModuleHost(
     private val factories: Map<String, FeatureModuleFactory>,
     private val definitions: List<ModuleDefinition>,
     private val surfaceRegistry: SurfaceRegistry? = null,
     private val permissions: AppletPermissions? = null,
     /** Names of the modules in the whole manifest. */
-    private val declaredModules: Set<String> = definitions.map { it.name }.toSet()
+    private val declaredModules: Set<String> = definitions.map { it.name }.toSet(),
+    /** They come before [definitions], and win over one with the same name. */
+    private val appletModules: AppletModules? = null
 ) {
+    private val ownModules = mutableListOf<FeatureModule>()
     private val modulesByName = mutableMapOf<String, FeatureModule>()
     private val registeredSurfaces = mutableMapOf<String, FeatureModuleRpcSurface>()
 
@@ -98,7 +120,8 @@ class FeatureModuleHost(
      * which receives the [ModuleDefinition] so it can supply per-module namespaced storage.
      */
     suspend fun attach(contextFactory: (ModuleDefinition) -> FeatureModuleContext) {
-        for (definition in definitions) {
+        val shared = appletModules?.definitions.orEmpty().associateBy { it.name }
+        for (definition in shared.values + definitions.filter { it.name !in shared }) {
             val factory = factories[definition.type]
             if (factory == null) {
                 if (definition.optional) {
@@ -112,7 +135,8 @@ class FeatureModuleHost(
                 }
                 continue
             }
-            val module = factory.create(definition)
+            val module = if (definition.name in shared) appletModules!!.get(definition)
+            else factory.create(definition).also { ownModules += it }
             val methods = ((module as? DescribableFeatureModule)?.methodDescriptors(definition.name) ?: factory.methods)
                 .map { it.copy(qualifiedName = "${definition.name}.${it.name}") }
             val byFunction = methods.flatMap { method -> (method.aliases + method.name).map { it to method } }.toMap()
@@ -181,6 +205,7 @@ class FeatureModuleHost(
 
     fun close() {
         detachAll()
-        factories.values.forEach { it.close() }
+        ownModules.forEach { it.close() }
+        ownModules.clear()
     }
 }

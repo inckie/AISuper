@@ -167,6 +167,12 @@ function setupGlobals() {
     return sendHostRpc('httpRequestRaw', [method, url, body, headers]);
   };
 
+  // 3b. Navigation & Themes (Host RPC)
+  for (const name of ['getFeatures', 'launchFeature', 'getAvailableThemes', 'getCurrentTheme', 'setCurrentTheme',
+    'getAvailableFrameworks', 'getCurrentFramework', 'setCurrentFramework']) {
+    globalThis[name] = (...args) => sendHostRpc(name, args);
+  }
+
   // 4. Utilities & Logging
   globalThis.jsonParse = function (str) {
     try {

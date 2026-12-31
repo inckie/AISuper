@@ -84,9 +84,9 @@ class McpHttpFeatureModule(
         }
     }
 
-    override fun detach() {
-        transport.closeSync()
-    }
+    override fun detach() = Unit
+
+    override fun close() = transport.closeSync()
 
     private suspend fun listTools(groupFilter: String?): List<JsonObject> {
         val result = when (val res = transport.call(method = "tools/list", params = RpcParams.Empty)) {

@@ -76,8 +76,16 @@ class AudioPlayerFeatureModuleMetadataTest {
             val stateJson = audioGetState(listOf(JsonPrimitive("radioMain"))).jsonObject
             assertEquals("Updated Title", stateJson["title"]?.jsonPrimitive?.content)
             assertEquals("OGG", stateJson["subtitle"]?.jsonPrimitive?.content)
+
+            // A module of the applet itself: the player goes on in the next feature.
+            module.detach()
+            val next = RecordingContext(backgroundScope)
+            module.attach(next)
+            runCurrent()
+            assertEquals("Updated Title", (next.values["radioMain.media.title"] as? JsonPrimitive)?.content)
         } finally {
             module.detach()
+            module.close()
         }
     }
 }

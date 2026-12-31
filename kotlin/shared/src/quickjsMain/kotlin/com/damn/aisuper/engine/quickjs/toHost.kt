@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * elements, a zero-length array, as an out parameter. Its conversion of a JS Map has no such bug, so
  * objects cross as Maps. Remove this file once the library is fixed.
  *
- * Not covered: a promise rejected with a plain object, as in `throw { code: 1 }`. The library converts
+ * Not covered: a plain object thrown while a script loads, as in `throw { code: 1 }`. The library converts
  * the reason itself.
  */
 

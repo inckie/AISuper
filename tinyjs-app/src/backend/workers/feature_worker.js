@@ -21,6 +21,8 @@ import { xmlParse } from '../shared/xml.js';
 let syncClient = null;
 let appletContext = { appletId: '', featureId: '' };
 const pendingModals = new Map();
+/** One call at a time, also while one waits for a dialog, as in the Kotlin core. */
+let lastCall = Promise.resolve();
 
 function parseConfirmArgs(options, title, confirmText, cancelText, isDestructive) {
   if (typeof options === 'object' && options !== null) {
@@ -70,19 +72,7 @@ globalThis.onmessage = async (e) => {
   }
 
   if (msg.type === 'invoke') {
-    const { id, name, args } = msg;
-    try {
-      const fn = globalThis[name];
-      if (typeof fn !== 'function') {
-        globalThis.postMessage({ type: 'invoke_result', id, result: null });
-        return;
-      }
-      const result = await fn.apply(null, args || []);
-      globalThis.postMessage({ type: 'invoke_result', id, result: result !== undefined ? result : null });
-    } catch (err) {
-      console.error(`[FeatureWorker ${appletContext.featureId}] Error calling ${name}:`, err);
-      globalThis.postMessage({ type: 'invoke_error', id, error: err.message });
-    }
+    lastCall = lastCall.then(() => invoke(msg));
     return;
   }
 
@@ -95,6 +85,21 @@ globalThis.onmessage = async (e) => {
     return;
   }
 };
+
+async function invoke({ id, name, args }) {
+  try {
+    const fn = globalThis[name];
+    if (typeof fn !== 'function') {
+      globalThis.postMessage({ type: 'invoke_result', id, result: null });
+      return;
+    }
+    const result = await fn.apply(null, args || []);
+    globalThis.postMessage({ type: 'invoke_result', id, result: result !== undefined ? result : null });
+  } catch (err) {
+    console.error(`[FeatureWorker ${appletContext.featureId}] Error calling ${name}:`, err);
+    globalThis.postMessage({ type: 'invoke_error', id, error: err.message });
+  }
+}
 
 function setupGlobals(moduleProxies = []) {
   // 0. Module Proxies (${moduleName}_${functionName})

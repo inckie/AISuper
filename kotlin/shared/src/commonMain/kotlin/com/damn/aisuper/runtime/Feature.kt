@@ -6,6 +6,7 @@ import com.damn.aisuper.ambient.TileReports
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.parseLayoutLogged
+import com.damn.aisuper.modules.AppletModules
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleHost
 import com.damn.aisuper.modules.buildFeatureModuleFactories
@@ -59,7 +60,9 @@ class Feature(
     /** Checks the calls to protected module functions. Null protects nothing. */
     private val permissions: AppletPermissions? = null,
     /** Names of the modules in the whole manifest. */
-    private val declaredModules: Set<String> = emptySet()
+    private val declaredModules: Set<String> = emptySet(),
+    /** The modules of the applet itself. They stay when this feature ends. */
+    private val appletModules: AppletModules? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -116,16 +119,19 @@ class Feature(
 
             // The bindings of the feature script do not let a module use its own scopes.
             val moduleEngineFactory: suspend (String) -> AppJSEngine = { name ->
-                engineFactory().also { it.registerStorageBindings(moduleStorage(name, persistent = false), moduleStorage(name, persistent = true)) }
+                engineFactory().also { it.registerStorageBindings { persistent -> moduleStorage(name, persistent) } }
             }
-            val factories = buildFeatureModuleFactories(moduleEngineFactory, resourceLoader, definition.modules)
+            val factories = buildFeatureModuleFactories(
+                moduleEngineFactory, resourceLoader, appletModules?.definitions.orEmpty() + definition.modules
+            )
 
             moduleHost = FeatureModuleHost(
                 factories = factories,
                 definitions = definition.modules,
                 surfaceRegistry = surfaceRegistry,
                 permissions = permissions,
-                declaredModules = declaredModules
+                declaredModules = declaredModules,
+                appletModules = appletModules
             )
 
             // Register getValue function for the script to use (SYNC)

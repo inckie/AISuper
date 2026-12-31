@@ -11,9 +11,9 @@ const until = async (check) => {
   for (let i = 0; i < 300 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
 };
 
-for (const { name, features, files, steps } of cases) {
+for (const { name, modules, features, files, steps } of cases) {
   test(name, async () => {
-    const texts = { 'applet.json': JSON.stringify({ id: 'core', entryFeature: 'main', features }) };
+    const texts = { 'applet.json': JSON.stringify({ id: 'core', entryFeature: 'main', modules, features }) };
     for (const [file, lines] of Object.entries(files)) texts[file] = lines.join('\n');
     globalThis.Worker = WebWorker;
     globalThis.tjs = { readFile: async (path) => new TextEncoder().encode(texts[path.replace(/^\.\//, '')]) };
@@ -48,28 +48,3 @@ for (const { name, features, files, steps } of cases) {
     }
   });
 }
-
-test('a module of the applet itself keeps its variables when the feature changes', async () => {
-  const module = (name) => ({ type: 'jsModule', name, script: `${name}.js` });
-  const code = (name) => `registerExports('${name}', ['next']); var count = 0; function next() { count = count + 1; return count; }`;
-  const feature = { script: 'main.js', modules: [module('own')] };
-  const texts = {
-    'applet.json': JSON.stringify({ id: 'core', entryFeature: 'main', modules: [module('player')], features: { main: feature, second: feature } }),
-    'player.js': code('player'),
-    'own.js': code('own'),
-    'main.js': "async function initialize() { setValue('player', await player_next()); setValue('own', await own_next()); }",
-  };
-  globalThis.Worker = WebWorker;
-  globalThis.tjs = { readFile: async (path) => new TextEncoder().encode(texts[path.replace(/^\.\//, '')]) };
-  const session = new AppletSession('s', 'applet.json');
-  try {
-    await session.load();
-    assert.deepEqual(session.values, { player: 1, own: 1 });
-    await session.launchFeature('second');
-    assert.deepEqual(session.values, { player: 2, own: 1 });
-  } finally {
-    session.close();
-    delete globalThis.Worker;
-    delete globalThis.tjs;
-  }
-});

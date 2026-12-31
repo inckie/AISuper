@@ -74,7 +74,11 @@ Some runtimes answer such a call with the value itself, others with a Promise. W
 
 ### Each Feature Starts Fresh
 
-When the feature changes, its modules end and the next feature starts with empty values. Pass data on with `storagePut("applet", key, value)`, or `persistentStoragePut` if it must survive a restart.
+When the feature changes, its modules end and the next feature starts with empty values. Pass data on with `storagePut("applet", key, value)`, or `persistentStoragePut` if it must survive a restart. A module that must go on, such as an audio player, belongs in `modules` at the top of `applet.json`, see [[js-modules-creation-skill|JS Modules Creation Skill]].
+
+### One Call at a Time
+
+The next action waits until the current one is done, also while that one waits for a dialog or a request. Do not write an action or an `initialize` that never ends: call the next step with `setTimeout`.
 
 ## 4. Working with TypeScript Modules (`jsModule`)
 

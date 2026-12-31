@@ -51,14 +51,20 @@ class KeightJSEngine : AppJSEngine {
         }
     }
 
-    override suspend fun callFunction(
+    override suspend fun callFunction(functionName: String, args: List<JsonElement>): JsonElement = try {
+        callFunctionOrThrow(functionName, args)
+    } catch (e: Exception) {
+        JsonPrimitive("Error: ${e.message}")
+    }
+
+    override suspend fun callFunctionOrThrow(
         functionName: String,
         args: List<JsonElement>
     ): JsonElement {
         var callString = ""
         try {
             if (loadedScript == null) {
-                return JsonPrimitive("Error: Script is not loaded")
+                throw IllegalStateException("Script is not loaded")
             }
 
             if (functionName.isEmpty()) return JsonNull
@@ -80,7 +86,7 @@ class KeightJSEngine : AppJSEngine {
                 callString = callString,
                 error = e
             )
-            return JsonPrimitive("Error: ${e.message}")
+            throw e
         }
     }
 

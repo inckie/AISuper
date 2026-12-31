@@ -31,6 +31,13 @@ class LoggedAppJSEngine(
         return result
     }
 
+    override suspend fun callFunctionOrThrow(functionName: String, args: List<JsonElement>): JsonElement {
+        Logger.i("JS", "Engine", tag) { "call -> $functionName args=${safeArgs(args)}" }
+        val result = delegate.callFunctionOrThrow(functionName, args)
+        Logger.i("JS", "Engine", tag) { "call <- $functionName result=${safe(result)}" }
+        return result
+    }
+
     override suspend fun registerFunction(name: String, callback: (List<JsonElement>) -> JsonElement) {
         Logger.i("JS", "Engine", tag) { "registerFunction $name" }
         delegate.registerFunction(name) { args ->

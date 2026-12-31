@@ -217,6 +217,12 @@ export interface CreateSessionResponse {
   state: HeadlessSessionSnapshot;
 }
 
+export interface AppletModuleDef {
+  type: string;
+  name: string;
+  script?: string;
+}
+
 export interface AppletFeatureDef {
   name?: string;
   layout?: string;
@@ -224,11 +230,7 @@ export interface AppletFeatureDef {
   widgetLayout?: string;
   supportsWidget?: boolean;
   script?: string;
-  modules?: Array<{
-    type: string;
-    name: string;
-    script?: string;
-  }>;
+  modules?: AppletModuleDef[];
 }
 
 export interface AppletManifest {
@@ -238,6 +240,8 @@ export interface AppletManifest {
   version?: string;
   entryFeature: string;
   defaultStyle?: string;
+  /** Modules of the applet itself: every feature has them, and they live as long as the applet. */
+  modules?: AppletModuleDef[];
   features: Record<string, AppletFeatureDef>;
   styles?: Record<string, {
     name?: string;

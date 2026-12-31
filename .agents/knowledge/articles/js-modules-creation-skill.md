@@ -129,7 +129,12 @@ for (let i = 0; i < arr.length; i++) {
   - Created when the feature loads, destroyed when the feature is closed/navigated away from.
   - Their variables are gone then. What must stay goes into storage.
 - **Applet-level** modules (`modules` at the top of `applet.json`) live as long as the applet, for something like an audio player that keeps playing.
-  - Only TinyJS loads them so far. Do not use them in an applet for every runtime, see [[law-core-contracts]].
+  - Every feature has them without listing them. If a feature lists a module with the same name, the one of the applet is used.
+  - They can call the native modules that stand beside them at the top. To call one that only the feature lists, name its functions in `config.hostFunctions`.
+  - The storage scope `module` is still separate for each feature. What belongs to the whole applet goes into `module.global`.
+  - A native module can stand there too: an `audioPlayer` keeps playing. Its subscriptions and those of `os` end with the feature, because they call a function of its script. Subscribe again in `initialize`.
+
+When a module function throws, `await <moduleId>_<functionName>()` throws the same message in the feature script. Use `try` and `catch` there, or return an object with `ok` and `error`.
 
 ## 6) API parity rule
 
