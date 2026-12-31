@@ -23,6 +23,7 @@ class QuickJsKtEngine : AppJSEngine {
     private var cleanup: Cleanup? = null
     private val quickJs = QuickJs.create(Dispatchers.Default)
     private var loadedScript: String? = null
+    private var toHostDefined = false
 
     override suspend fun loadScript(script: String) {
         if (loadedScript != null) {
@@ -31,8 +32,10 @@ class QuickJsKtEngine : AppJSEngine {
         }
 
         try {
+            ensureToHost()
             cleanup = quickJs.defineSetTimeout()
-            quickJs.evaluate<Unit>(script)
+            // The value of the last statement is not needed, and may be an object: see toHost.kt.
+            quickJs.evaluate<Unit>("$script\n;undefined")
             loadedScript = script
         } catch (e: Exception) {
             logEngineError("evaluate", "", emptyList(), null, e)
@@ -40,6 +43,7 @@ class QuickJsKtEngine : AppJSEngine {
         }
     }
 
+    /** [script] must not result in a plain object: see toHost.kt. */
     override suspend fun evaluate(script: String): JsonElement {
         return try {
             val result = quickJs.evaluate<Any?>(script)
@@ -61,7 +65,7 @@ class QuickJsKtEngine : AppJSEngine {
             val argsString = args.joinToString(",") { jsonElementToJsLiteral(it) }
             callString = "$functionName($argsString)"
             // Wrap in an async IIFE so Promise-returning functions are properly awaited.
-            val awaitableCall = "await (async function(){ return $callString; })()"
+            val awaitableCall = "_toHost(await (async function(){ return $callString; })())"
             val result = quickJs.evaluate<Any?>(awaitableCall)
             return anyToJsonElement(result)
         } catch (e: Exception) {
@@ -80,6 +84,8 @@ class QuickJsKtEngine : AppJSEngine {
                 throw e
             }
         }
+        ensureToHost()
+        quickJs.passObjectsAsMaps(name)
     }
 
     override suspend fun registerSuspendFunction(name: String, callback: suspend (List<JsonElement>) -> JsonElement) {
@@ -92,6 +98,14 @@ class QuickJsKtEngine : AppJSEngine {
                 throw e
             }
         }
+        ensureToHost()
+        quickJs.passObjectsAsMaps(name)
+    }
+
+    private suspend fun ensureToHost() {
+        if (toHostDefined) return
+        quickJs.defineToHost()
+        toHostDefined = true
     }
 
     override fun close() {
