@@ -12,10 +12,11 @@ const templateRoot = path.join(repoRoot, "template");
 /** TinyJS runs the sources as they are, so it gets JavaScript. Without the first comment, which is a wiki page. */
 const toJavaScript = (source, name) =>
   `// A copy of packages/rpc-core-ts/src/${name}. Do not edit: run \`npm run sync-template\` in modules-ts.\n` +
-  stripTypeScriptTypes(source).replace(/^\/\*\*[\s\S]*?\*\/\s*/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimStart();
+  stripTypeScriptTypes(source).replace(/^\/\*\*[\s\S]*?\*\/\s*/, "").replace(/ from '(\.\/\w+)'/g, " from '$1.js'")
+    .replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimStart();
 
 const filesToSync = [
-  ...["permissions", "nativeModules", "xml"].map((name) => ({
+  ...["permissions", "nativeModules", "xml", "storageScope", "osModule", "appletScript", "appletCore"].map((name) => ({
     src: path.join(repoRoot, "packages", "rpc-core-ts", "src", `${name}.ts`),
     dest: path.join(repoRoot, "tinyjs-app", "src", "backend", "shared", `${name}.js`),
     convert: (source) => toJavaScript(source, `${name}.ts`)

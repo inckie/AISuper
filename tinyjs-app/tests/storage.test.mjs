@@ -1,63 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AppletSession } from '../src/backend/applet_session.js';
+import { resolveStorageScope } from '../src/backend/shared/storageScope.js';
 import { StateStorage } from '../src/backend/storage.js';
 
-const scopes = ['applet', 'feature', 'module', 'module.global', 'Applet', 'global', 'aplet', '', undefined, 'constructor'];
-const attempt = (action) => {
-  try {
-    return action();
-  } catch {
-    return null;
-  }
-};
+const area = (scope, featureId = 'f', moduleId = 'm') => resolveStorageScope(scope, { featureId, moduleId });
 
 test('no scope lets an applet read the values of another', () => {
-  for (const persistent of [true, false]) {
-    for (const [a, b] of [['mail', 'game'], ['a:b', 'a'], ['a', 'a:b']]) {
-      const storage = new StateStorage();
-      for (const scope of scopes) {
-        attempt(() => storage.putString(persistent, scope, { appletId: a, featureId: 'f', moduleName: 'm' }, 'token', 'secret'));
-      }
-      for (const scope of scopes) {
-        for (const key of ['token', 'b:token', 'b:f:token', 'f:token', 'f:m:token']) {
-          const read = attempt(() => storage.getString(persistent, scope, { appletId: b, featureId: 'f', moduleName: 'm' }, key));
-          assert.equal(read, null, `${b} read ${key} of ${a} with scope ${scope}`);
-        }
+  const scopes = ['applet', 'feature', 'module', 'module.global', 'Applet'];
+  for (const [a, b] of [['mail', 'game'], ['a:b', 'a'], ['a', 'a:b']]) {
+    const storage = new StateStorage();
+    for (const scope of scopes) storage.put(a, area(scope), 'token', 'secret');
+    for (const scope of scopes) {
+      for (const key of ['token', 'b:token', 'b:f:token', 'f:token', 'f:m:token']) {
+        assert.equal(storage.get(b, area(scope), key), null, `${b} read ${key} of ${a} with scope ${scope}`);
       }
     }
   }
 });
 
-test('an unknown scope is an error that names the valid ones and writes nothing', () => {
-  const storage = new StateStorage();
-  assert.throws(() => storage.putString(true, 'aplet', { appletId: 'a' }, 'k', 'v'), /applet, feature, module, module\.global/);
-  assert.equal(storage.persistent.size, 0);
+test('an unknown scope is an error that names the valid ones', () => {
+  for (const scope of ['global', 'aplet', '', undefined, null, 'constructor']) {
+    assert.throws(() => area(scope), /applet, feature, module, module\.global/);
+  }
 });
 
-test('module data saved before the change is found until the module changes it', () => {
+test('data saved before the changes is found until the module changes it', () => {
   const storage = new StateStorage();
   storage.persistent.set('module:a:f:default:page', '7');
   storage.persistent.set('mod_global:a:default:token', 'old');
-  const one = { appletId: 'a', featureId: 'f', moduleName: 'one' };
+  storage.persistent.set('feature:a:f:tasks', [{ id: 1 }]);
+  const [own, global] = [area('module', 'f', 'one'), area('module.global', 'f', 'one')];
 
-  assert.equal(storage.getString(true, 'module', one, 'page'), '7');
-  assert.equal(storage.getString(true, 'module.global', one, 'token'), 'old');
-  storage.putString(true, 'module', one, 'page', '8');
-  assert.equal(storage.getString(true, 'module', one, 'page'), '8');
-  storage.delete(true, 'module.global', one, 'token');
-  assert.equal(storage.getString(true, 'module.global', one, 'token'), null);
-  assert.equal(storage.getString(true, 'module.global', { ...one, moduleName: 'two' }, 'token'), 'old');
+  assert.equal(storage.get('a', own, 'page'), '7');
+  assert.equal(storage.get('a', global, 'token'), 'old');
+  assert.equal(storage.get('a', area('feature'), 'tasks'), '[{"id":1}]');
+  storage.put('a', own, 'page', '8');
+  assert.equal(storage.get('a', own, 'page'), '8');
+  storage.delete('a', global, 'token');
+  assert.equal(storage.get('a', global, 'token'), null);
+  assert.equal(storage.get('a', area('module.global', 'f', 'two'), 'token'), 'old');
 });
 
 test('the session gives every module its own area, and none to the feature script', async () => {
   const session = new AppletSession('s', 'applet.json', () => {});
-  session.manifest = { id: 'a' };
   session.currentFeatureId = 'f';
-  for (const scope of ['module', 'module.global']) {
-    await session.handleSyncRpc('storagePut', [scope, 'k', 'of one'], 'one');
-    assert.equal(await session.handleSyncRpc('storageGet', [scope, 'k'], 'one'), 'of one');
-    assert.equal(await session.handleSyncRpc('storageGet', [scope, 'k'], 'two'), null);
-    await assert.rejects(session.handleSyncRpc('storageGet', [scope, 'k']), /only for modules/);
+  for (const [scope, name] of ['module', 'module.global'].flatMap((it) => [[it, 'storage'], [it, 'persistentStorage']])) {
+    await session.call(`${name}Put`, [scope, 'k', 'of one'], 'one');
+    assert.equal(await session.call(`${name}Get`, [scope, 'k'], 'one'), 'of one');
+    assert.equal(await session.call(`${name}Get`, [scope, 'k'], 'two'), null);
+    await assert.rejects(session.call(`${name}Get`, [scope, 'k']), /only for modules/);
   }
 });

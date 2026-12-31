@@ -64,7 +64,7 @@ test('protected functions ask first, also while the applet starts', async () => 
     await again;
     assert.equal(session.values.out, '1');
 
-    await assert.rejects(session.handleSyncRpc('callModule', ['files', 'secret', []]), /no exported function/);
+    await assert.rejects(session.call('callModule', ['files', 'secret', []]), /no exported function/);
     await store.setGrant('files', 'network', 'deny');
     await session.sendAction('load');
     assert.deepEqual(JSON.parse(session.values.http), { status: 0, error: 'Permission denied by the user' });

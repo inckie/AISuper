@@ -3,7 +3,7 @@ categories:
 - architecture
 created: '2026-11-08T04:01:32.145297+00:00'
 id: tinyjs-runtime
-modified: '2026-12-31T08:00:00.000000+00:00'
+modified: '2026-12-31T19:00:00.000000+00:00'
 tags:
 - tinyjs
 - quickjs
@@ -153,7 +153,18 @@ Run all automated test suites directly via the `tjs` runtime:
 The root process file executed by txiki.js. Manages the host process lifecycle, command-line argument discovery, native OS drag & drop events, and frontend RPC endpoints.
 
 ### [[src:internals/tinyjs/applet-session|applet_session.js (AppletSession Lifecycle)]]
-Central host session orchestrator. Manages manifest parsing, theme stylesheets, isolate orchestration for features and modules, and state snapshots delivered to the WebView.
+What only TinyJS adds to the shared core: files, isolates, `http`, persistent values, and state snapshots delivered to the WebView. Features, modules, values, layouts, themes, dialogs and storage scopes are in `AppletCore`.
+
+### The shared core (`shared/`)
+FluentOS runs the same code. The sources are in `packages/rpc-core-ts/src`, and `npm run sync-template` in `modules-ts` copies them here as JavaScript. Change a rule there, not in TinyJS.
+
+| File | Content |
+|---|---|
+| `appletCore.js` | The session: `AppletCore`, which each runtime extends, and `ScriptWorker` for one isolate |
+| `appletScript.js` | The functions that applets call, inside the isolate |
+| `osModule.js` | The functions and answers of the module `os`; `TinyOsProvider` reads the values |
+| `storageScope.js` | Which area a scope means |
+| `permissions.js`, `nativeModules.js`, `xml.js` | [[applet-permissions]], the native functions, `xmlParse` |
 
 ### [[src:internals/tinyjs/sync-rpc|sync_rpc.js (Synchronous RPC Bridge)]]
 High-performance SharedArrayBuffer + Atomics.wait/notify communication bridge enabling worker isolates to execute blocking host and cross-isolate calls without burning CPU.
@@ -162,10 +173,10 @@ High-performance SharedArrayBuffer + Atomics.wait/notify communication bridge en
 Host-managed HTTP networking providing parity with Ktor's `install(HttpCookies)`. Features multi-cookie parsing, subdomain matching, and HTTP 411 Length Required prevention.
 
 ### [[src:internals/tinyjs/os-service|os_service.js (Device Information & Clipboard)]]
-The functions of the module `os`: battery, locale, theme, network state, subscriptions to their changes, and writing the clipboard. Only features whose manifest declares the module get them.
+What TinyJS knows about battery, locale, theme and network, and how it writes the clipboard, for the module `os`. Only features whose manifest declares the module get its functions.
 
-### [[src:internals/tinyjs/storage|storage.js (Scoped State Storage)]]
-Transient in-memory and file-backed persistent storage (`aisuper_storage.json`) with fine-grained scoping (`applet`, `feature`, `module`, `global`).
+### [[src:internals/tinyjs/storage|storage.js (Persistent Storage)]]
+The persistent values of all applets in one file (`aisuper_storage.json`). Transient values are in the shared core.
 
 ### [[src:internals/tinyjs/applet-resolver|applet_resolver.js (Applet Manifest Resolver)]]
 Resolves applet manifests across directories, direct JSON paths, and compressed ZIP archives.
@@ -173,9 +184,6 @@ Resolves applet manifests across directories, direct JSON paths, and compressed 
 ### [[src:internals/tinyjs/zip-extractor|zip_extractor.js (Pure JS ZIP Extractor)]]
 Zero-dependency archive decompression engine utilizing standard Web Streams `DecompressionStream('deflate-raw')`.
 
-### [[src:internals/tinyjs/feature-worker|feature_worker.js (Feature Worker Isolate)]]
-Sandboxed QuickJS worker thread for feature UI logic, reactive state bindings, layout switching, and confirmation modal dispatch.
-
-### [[src:internals/tinyjs/module-worker|module_worker.js (JS Module Worker Isolate)]]
-Sandboxed worker isolate for one JS module. It ends with its feature, or with the applet when the manifest lists it at the top.
+### [[src:internals/tinyjs/applet-worker|applet_worker.js (Applet Worker Isolate)]]
+Runs one feature script or one JS module in an isolate of its own. It replaces `feature_worker.js` and `module_worker.js`, which the sections above still name. A feature waits for its answers through `sync_rpc.js`; a module gets Promises.
 <!-- ai:end -->
