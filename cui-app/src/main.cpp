@@ -25,7 +25,6 @@ struct AppState {
     uint64_t snapshot_seq = 0;
     std::string status_text = "Ready";
     std::string error_text;
-    std::string theme_key;
     std::string pending_open_path;
 
     bool show_debug = false;
@@ -149,7 +148,7 @@ void draw_frame(cui_ctx* ui, void* user) {
     }
 
     if (state->snapshot.is_object() && state->snapshot.contains("styleSheet") && state->snapshot["styleSheet"].is_object()) {
-        apply_theme_from_stylesheet(ui, state->snapshot["styleSheet"], state->theme_key);
+        apply_theme_from_stylesheet(ui, state->snapshot["styleSheet"]);
     }
 
     cui_box root{};

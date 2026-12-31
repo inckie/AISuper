@@ -73,7 +73,6 @@ int main(int argc, char** argv) {
     ImageCache images([]() {});
     images.set_loader(&loader);
     WidgetRenderer renderer(bridge, images);
-    std::string theme_key;
 
     const int W = 640, H = 480;
     std::vector<uint8_t> pixels(static_cast<size_t>(W) * H * 4, 0);
@@ -82,7 +81,7 @@ int main(int argc, char** argv) {
         cui_set_viewport(ui, static_cast<float>(W), static_cast<float>(H), 1.0f);
         cui_begin_frame(ui, 1.0f / 60.0f);
         if (snap.contains("styleSheet") && snap["styleSheet"].is_object()) {
-            apply_theme_from_stylesheet(ui, snap["styleSheet"], theme_key);
+            apply_theme_from_stylesheet(ui, snap["styleSheet"]);
         }
         renderer.render_root(ui, snap);
         cui_end_frame(ui);
@@ -93,6 +92,12 @@ int main(int argc, char** argv) {
         cui_sw_render(sw, dd, pixels.data(), W, H, W * 4, CUI_SW_RGBA);
     }
     std::cout << "[SMOKE] Rendered 3 offscreen CUI frames successfully." << std::endl;
+
+    // The applet keeps its own scheme when the system changes to the other one
+    const cui_theme_mode applet_mode = cui_get_theme_mode(ui);
+    cui_set_theme(ui, applet_mode == CUI_THEME_DARK ? CUI_THEME_LIGHT : CUI_THEME_DARK);
+    apply_theme_from_stylesheet(ui, snap["styleSheet"]);
+    if (cui_get_theme_mode(ui) != applet_mode) return fail("The system theme replaced the scheme of the applet");
 
     // Scripts can send any JSON as dynamic widgets: no field value may stop the app
     auto draw = [&](const nlohmann::json& s) {
@@ -230,7 +235,7 @@ int main(int argc, char** argv) {
         cui_set_viewport(ui, static_cast<float>(W), static_cast<float>(H), 1.0f);
         cui_begin_frame(ui, 1.0f / 60.0f);
         if (snap.contains("styleSheet") && snap["styleSheet"].is_object()) {
-            apply_theme_from_stylesheet(ui, snap["styleSheet"], theme_key);
+            apply_theme_from_stylesheet(ui, snap["styleSheet"]);
         }
         renderer.render_root(ui, snap);
         cui_end_frame(ui);

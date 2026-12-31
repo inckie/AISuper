@@ -116,12 +116,12 @@ endif()
 set(AISUPER_CORE_DLL "${_default_dll}" CACHE FILEPATH "Path to aisuper_core shared library")
 
 if(EXISTS "${AISUPER_CORE_DLL}")
-    foreach(_tgt aisuper_cui aisuper_cui_smoke)
-        add_custom_command(TARGET ${_tgt} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${AISUPER_CORE_DLL}"
-                "$<TARGET_FILE_DIR:${_tgt}>"
-            COMMENT "Copying aisuper_core library to $<TARGET_FILE_DIR:${_tgt}>"
-        )
-    endforeach()
+    # A target of its own, so that a new library is copied when no executable has to be linked again.
+    add_custom_target(aisuper_core_copy ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:aisuper_cui>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${AISUPER_CORE_DLL}" "$<TARGET_FILE_DIR:aisuper_cui>"
+        COMMENT "Copying the aisuper_core library if it changed"
+    )
+    add_dependencies(aisuper_cui aisuper_core_copy)
+    add_dependencies(aisuper_cui_smoke aisuper_core_copy)
 endif()
