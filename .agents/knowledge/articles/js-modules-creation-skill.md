@@ -197,7 +197,7 @@ The parser automatically decodes XML entities, extracts attributes into an `@att
 }
 ```
 
-*Note: The exact behavior of the parser is defined in the native Kotlin engine, but a fully compatible JavaScript implementation is available in `template/typescript/polyfills.ts` for unit testing. For more details on the architecture and debugging, see [[architecture-overview]].*
+*Note: The exact behavior of the parser is defined in the native Kotlin engine, and `packages/rpc-core-ts/src/xml.ts` gives the same output in the JavaScript cores. The template has a copy, `template/typescript/xml.ts`, for unit testing. For more details on the architecture and debugging, see [[architecture-overview]].*
 
 ## 8) Test strategy
 

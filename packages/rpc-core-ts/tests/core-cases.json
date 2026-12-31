@@ -1,0 +1,128 @@
+{
+  "about": "What an applet observes, the same in every core: CoreCasesTest.kt, tinyjs-app/tests/core-cases.test.mjs and FluentOS run these. A step calls an action, changes a value as a widget does, answers the dialogs by their messages in the order they appear, or waits for values.",
+  "cases": [
+    {
+      "name": "a subscriber gets the key and the value, after the script that set it",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "var log = [];",
+          "function initialize() { subscribeValue('name', 'onName'); setValue('name', 'a'); log.push('set'); }",
+          "function onName(key, value) { log.push(key + '=' + value); setValue('log', log.join()); }"
+        ]
+      },
+      "steps": [
+        { "values": { "log": "set,name=a" } },
+        { "set": "name", "value": "b" },
+        { "values": { "log": "set,name=a,name=b" } }
+      ]
+    },
+    {
+      "name": "a subscriber that fails does not stop the next one",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "function initialize() { subscribeValue('name', 'fail'); subscribeValue('name', 'failLater'); subscribeValue('name', 'onName'); }",
+          "function fail() { throw new Error('Expected in this test'); }",
+          "async function failLater() { throw new Error('Expected in this test'); }",
+          "function onName(key, value) { setValue('seen', value); }"
+        ]
+      },
+      "steps": [{ "set": "name", "value": "a" }, { "values": { "seen": "a" } }]
+    },
+    {
+      "name": "module storage belongs to one feature, module.global to all",
+      "features": {
+        "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "notes", "script": "notes.js" }] },
+        "second": { "script": "second.js", "modules": [{ "type": "jsModule", "name": "notes", "script": "notes.js" }] }
+      },
+      "files": {
+        "notes.js": [
+          "registerExports('notes', ['save', 'read']);",
+          "async function save(text) { await storagePut('module', 'note', text); await storagePut('module.global', 'note', text); return 'saved'; }",
+          "async function read(scope) { return await storageGet(scope, 'note'); }"
+        ],
+        "main.js": ["async function initialize() { setValue('first', await notes_save('mine')); setValue('here', await notes_read('module')); }"],
+        "second.js": ["async function initialize() { setValue('module', await notes_read('module')); setValue('global', await notes_read('module.global')); }"]
+      },
+      "steps": [
+        { "values": { "first": "saved", "here": "mine" } },
+        { "action": "launch:second" },
+        { "values": { "module": null, "global": "mine" } }
+      ]
+    },
+    {
+      "name": "modules and the feature script do not see each other",
+      "features": {
+        "main": {
+          "script": "main.js",
+          "modules": [
+            { "type": "jsModule", "name": "one", "script": "one.js" },
+            { "type": "jsModule", "name": "two", "script": "two.js" }
+          ]
+        }
+      },
+      "files": {
+        "one.js": ["registerExports('one', ['ask']);", "function helper() { return 'one'; }", "function ask() { return helper() + ' ' + typeof secret; }"],
+        "two.js": ["registerExports('two', ['ask']);", "function helper() { return 'two'; }", "function ask() { return helper() + ' ' + typeof secret; }"],
+        "main.js": [
+          "var secret = 'of the feature';",
+          "async function initialize() { setValue('one', await one_ask()); setValue('two', await two_ask()); setValue('main', typeof helper); }"
+        ]
+      },
+      "steps": [{ "values": { "one": "one undefined", "two": "two undefined", "main": "undefined" } }]
+    },
+    {
+      "name": "dialogs wait for each other, and each gets its own answer",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": ["async function ask() { var first = confirm('First'); var second = confirm('Second'); setValue('first', await first); setValue('second', await second); }"]
+      },
+      "steps": [
+        { "action": "ask" },
+        { "answers": { "First": true, "Second": false } },
+        { "values": { "first": true, "second": false } }
+      ]
+    },
+    {
+      "name": "getFeatures lists the features, and one without a name by its id",
+      "features": { "main": { "script": "main.js", "name": "Main menu" }, "second": { "script": "main.js" } },
+      "files": { "main.js": ["function initialize() { setValue('features', getFeatures()); }"] },
+      "steps": [{ "values": { "features": [{ "id": "main", "name": "Main menu" }, { "id": "second", "name": "second" }] } }]
+    },
+    {
+      "name": "xmlParse gives the same in scripts and modules, and null for bad XML",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "xml", "script": "xml.js" }] } },
+      "files": {
+        "xml.js": ["registerExports('xml', ['read']);", "function read(text) { return JSON.stringify(xmlParse(text)); }"],
+        "main.js": [
+          "async function parse(id, text) {",
+          "  var here = xmlParse(text);",
+          "  var there = await xml_read(text);",
+          "  setValue(id, JSON.stringify(here) === there ? here : { here: here, there: there });",
+          "}"
+        ]
+      },
+      "steps": [
+        { "action": "parse", "args": ["tree", "<?xml version=\"1.0\"?>\n<!-- list -->\n<List>\n  <Item id=\"1\" kind = 'a &amp; b'>One</Item>\n  <Item id=\"2\"/>\n  <Name>N</Name>\n</List>"] },
+        { "values": { "tree": { "List": { "Item": [{ "@attributes": { "id": "1", "kind": "a & b" }, "#text": "One" }, { "@attributes": { "id": "2" } }], "Name": { "#text": "N" } } } } },
+        { "action": "parse", "args": ["text", "<a> x &lt;&quot;&apos;&gt; <b>in</b><![CDATA[<y>&amp;]]> </a>"] },
+        { "values": { "text": { "a": { "#text": "x <\"'> <y>&amp;", "b": { "#text": "in" } } } } },
+        { "action": "parse", "args": ["names", "<a><constructor/><ns:b x:y=\"\"/><empty></empty></a>"] },
+        { "values": { "names": { "a": { "constructor": {}, "ns:b": { "@attributes": { "x:y": "" } }, "empty": {} } } } },
+        { "action": "parse", "args": ["no text", ""] },
+        { "action": "parse", "args": ["no root", "only text"] },
+        { "action": "parse", "args": ["open tag", "<a><b></b>"] },
+        { "action": "parse", "args": ["wrong close", "<a></b>"] },
+        { "action": "parse", "args": ["extra close", "<a></a></a>"] },
+        { "action": "parse", "args": ["cut tag", "<a></a><b"] },
+        { "action": "parse", "args": ["cut comment", "<a><!-- </a>"] },
+        { "action": "parse", "args": ["cut CDATA", "<a><![CDATA[ </a>"] },
+        { "action": "parse", "args": ["no quotes", "<a b=1/>"] },
+        { "action": "parse", "args": ["no attribute value", "<a b/>"] },
+        { "action": "parse", "args": ["no name", "<a>< ></a>"] },
+        { "values": { "no text": null, "no root": null, "open tag": null, "wrong close": null, "extra close": null, "cut tag": null, "cut comment": null, "cut CDATA": null, "no quotes": null, "no attribute value": null, "no name": null } }
+      ]
+    }
+  ]
+}

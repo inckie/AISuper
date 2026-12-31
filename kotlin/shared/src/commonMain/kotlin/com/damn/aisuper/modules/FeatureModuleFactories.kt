@@ -12,7 +12,8 @@ import com.damn.aisuper.runtime.AppletResourceLoader
 import com.damn.aisuper.runtime.ModuleDefinition
 
 fun buildFeatureModuleFactories(
-    engineFactory: suspend () -> AppJSEngine,
+    /** Makes the engine for the JS module with this name. */
+    engineFactory: suspend (String) -> AppJSEngine,
     resourceLoader: AppletResourceLoader,
     moduleDefinitions: List<ModuleDefinition>
 ): Map<String, FeatureModuleFactory> {

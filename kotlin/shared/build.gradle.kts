@@ -170,4 +170,7 @@ kotlin {
 }
 
 // SharedHasNoComposeTest reads the sources, so a change in any of them has to run the tests again.
-tasks.withType<Test>().configureEach { inputs.dir("src") }
+tasks.withType<Test>().configureEach {
+    inputs.dir("src")
+    inputs.dir(rootDir.resolve("../packages/rpc-core-ts/tests")) // Cases that the JavaScript cores run too.
+}

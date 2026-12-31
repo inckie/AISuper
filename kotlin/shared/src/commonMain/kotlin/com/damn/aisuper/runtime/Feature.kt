@@ -114,7 +114,11 @@ class Feature(
         try {
             engine = engineFactory()
 
-            val factories = buildFeatureModuleFactories(engineFactory, resourceLoader, definition.modules)
+            // The bindings of the feature script do not let a module use its own scopes.
+            val moduleEngineFactory: suspend (String) -> AppJSEngine = { name ->
+                engineFactory().also { it.registerStorageBindings(moduleStorage(name, persistent = false), moduleStorage(name, persistent = true)) }
+            }
+            val factories = buildFeatureModuleFactories(moduleEngineFactory, resourceLoader, definition.modules)
 
             moduleHost = FeatureModuleHost(
                 factories = factories,

@@ -52,7 +52,7 @@ Access is enforced by `ScopedStateStorage`, which validates permissions (`maxSco
 
 ### Access Enforcement Rules
 * **Feature scripts** (`maxScope = StorageScope.Feature`): Can access `Applet` and `Feature` scopes (exposed to JS via `"applet"` and `"feature"` scope strings).
-* **Native modules** (`maxScope = StorageScope.ModuleGlobal`, with `moduleName` set): Can access `Applet`, `Feature`, `Module`, and `ModuleGlobal`. `Module` and `ModuleGlobal` require `moduleName` in `StorageContext`.
+* **Native and JS modules** (`maxScope = StorageScope.ModuleGlobal`, with `moduleName` set): Can access `Applet`, `Feature`, `Module`, and `ModuleGlobal`. `Module` and `ModuleGlobal` require `moduleName` in `StorageContext`.
 * **Headless pods** (`maxScope = StorageScope.Pod`): Can access only their own isolated `Pod` namespace (`pod:{appletId}/{podId}/{key}`, where `podId` resolves from `moduleName`), preventing cross-scope access into applet/feature/module storage.
 
 **An unknown scope is always an error, never a default.** A mistyped `"aplet"` must fail and name the valid scopes. If it fell back to a shared area, two applets that both store `token` would read each other's value. The TinyJS runtime (`tinyjs-app/src/backend/storage.js`) and the harness tools follow the same rule.
