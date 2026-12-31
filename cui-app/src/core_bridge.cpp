@@ -53,15 +53,9 @@ bool load_sym(void* lib, const char* name, Fn& out) {
 CoreBridge::CoreBridge() = default;
 
 CoreBridge::~CoreBridge() {
+    // The library stays loaded until the process ends: the threads of the Kotlin runtime outlive the
+    // session, and unloading the code they run crashes the process.
     destroy_session();
-    if (lib_handle_) {
-#ifdef _WIN32
-        FreeLibrary(reinterpret_cast<HMODULE>(lib_handle_));
-#else
-        dlclose(lib_handle_);
-#endif
-        lib_handle_ = nullptr;
-    }
 }
 
 bool CoreBridge::load_library(const std::string& explicit_path) {
