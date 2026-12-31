@@ -6,7 +6,7 @@ import com.damn.aisuper.storage.InMemoryStateStorage
 import com.damn.aisuper.storage.StateStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -61,7 +61,7 @@ class AudioPlayerFeatureModuleMetadataTest {
                     JsonPrimitive("https://plaza.one/icons/apple-touch-icon.png")
                 )
             )
-            advanceUntilIdle()
+            runCurrent()
 
             assertEquals("Nightwave Plaza", context.values["radioMain.media.title"]?.jsonPrimitive?.content)
             assertEquals("OGG", context.values["radioMain.media.subtitle"]?.jsonPrimitive?.content)
@@ -71,7 +71,7 @@ class AudioPlayerFeatureModuleMetadataTest {
             )
 
             audioSetMetadata(listOf(JsonPrimitive("radioMain"), JsonPrimitive("Updated Title")))
-            advanceUntilIdle()
+            runCurrent()
 
             val stateJson = audioGetState(listOf(JsonPrimitive("radioMain"))).jsonObject
             assertEquals("Updated Title", stateJson["title"]?.jsonPrimitive?.content)

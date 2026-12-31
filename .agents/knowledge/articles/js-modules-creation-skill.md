@@ -70,6 +70,7 @@ npm run build
   - `{ "type": "http", "name": "httpMain" }`
 - `JsModuleRuntime` bridges `httpGet` when `http` module is present.
 - If module needs geolocation: `{ "type": "geolocation", "name": "geoMain" }`
+- If module needs the battery, locale, theme or network state of the device, or writes the clipboard: `{ "type": "os", "name": "osMain" }`, then `osGetBattery()`, `osGetLocale()`, `osGetTheme()`, `osGetNetwork()`, `osSetClipboard(text)`. `osSubscribe(value, handlerName)` calls a function of the feature script with the current answer and after every change, where `value` is `battery`, `locale`, `theme` or `network`; `osUnsubscribe` ends it. It exists on every platform. Check `success`: a desktop computer has no battery, for example. On the headless server, the device is the computer that runs the server.
 - If module needs the device calendar (Android only, read-only): `{ "type": "calendar", "name": "calendarMain", "optional": true }`, then `calRequestPermission()`, `calGetAccounts()`, `calGetEvents(startMs?, endMs?)`
 - Missing bridge symptoms: module loads, but calls fail or return empty.
 

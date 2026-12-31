@@ -40,6 +40,13 @@ globalThis.onmessage = async (e) => {
     return;
   }
 
+  if (msg.type === 'nativeFunctions') {
+    for (const name of msg.names) {
+      globalThis[name] = (...args) => sendHostRpc(name, args);
+    }
+    return;
+  }
+
   if (msg.type === 'loadScript') {
     try {
       const cleanScript = msg.script.replace(/^\s*["']use strict["'];?/g, '');

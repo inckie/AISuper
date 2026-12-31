@@ -73,6 +73,18 @@
       "layout": "files/confirmation_layout.json",
       "script": "files/confirmation_script.js",
       "name": "Confirmation Dialog Demo"
+    },
+    "device": {
+      "layout": "files/device_layout.json",
+      "script": "files/device_script.js",
+      "name": "Device Demo",
+      "modules": [
+        {
+          "type": "os",
+          "name": "osMain",
+          "optional": true
+        }
+      ]
     }
   },
   "fluentos": {

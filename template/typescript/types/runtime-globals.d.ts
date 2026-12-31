@@ -78,6 +78,47 @@ declare function geoGetCurrent(): Promise<{
     error?: string;
 }>;
 
+// OS Module (Native). What a device does not tell: success is false, error says why, and the other fields are null.
+declare function osGetBattery(): Promise<{
+    success: boolean;
+    /** 0 to 100. */
+    level: number | null;
+    /** True while the device is connected to power. */
+    charging: boolean | null;
+    error: string | null;
+}>;
+/** Like { locale: "en-US", language: "en", region: "US" }. */
+declare function osGetLocale(): Promise<{
+    success: boolean;
+    locale: string | null;
+    language: string | null;
+    region: string | null;
+    error: string | null;
+}>;
+/** The theme of the device, not of the applet: see getCurrentTheme. */
+declare function osGetTheme(): Promise<{
+    success: boolean;
+    theme: "light" | "dark" | null;
+    error: string | null;
+}>;
+/** Connected to a network, which may still have no internet. The type is null when the device does not tell it. */
+declare function osGetNetwork(): Promise<{
+    success: boolean;
+    connected: boolean | null;
+    type: "wifi" | "cellular" | "ethernet" | "other" | "none" | null;
+    error: string | null;
+}>;
+/** Applets can write the clipboard, but not read it. */
+declare function osSetClipboard(text: string): Promise<{ success: boolean; error: string | null }>;
+/**
+ * Calls a function of the feature script with the current answer, and again after every change. The answer is that of
+ * osGetBattery, osGetLocale, osGetTheme or osGetNetwork. Changes can take 5 seconds to arrive, and 30 for battery and
+ * locale. The subscription ends with the feature.
+ */
+declare function osSubscribe(value: "battery" | "locale" | "theme" | "network", handlerName: string): Promise<{ success: boolean; error: string | null }>;
+/** Without a name, all functions for this value are unsubscribed. */
+declare function osUnsubscribe(value: "battery" | "locale" | "theme" | "network", handlerName?: string): Promise<{ success: boolean; error: string | null }>;
+
 // Calendar Module (Native, Android, read-only)
 declare function calRequestPermission(): Promise<boolean>;
 declare function calGetAccounts(): Promise<{

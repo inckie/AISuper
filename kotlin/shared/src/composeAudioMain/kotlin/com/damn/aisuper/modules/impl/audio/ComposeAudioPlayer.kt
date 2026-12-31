@@ -27,11 +27,12 @@ class ComposeAudioPlayer(
     private val _state = MutableStateFlow(AudioPlayerState())
     override val state: StateFlow<AudioPlayerState> = _state.asStateFlow()
 
-    private val player = LibAudioPlayer()
+    /** Created by the first [play], because it fails on a computer without an audio device. */
+    private var player: LibAudioPlayer? = null
     private var tickerJob: Job? = null
 
-    init {
-        player.setOnErrorListener(object : ErrorListener {
+    private fun createPlayer() = LibAudioPlayer().apply {
+        setOnErrorListener(object : ErrorListener {
             override fun onError(message: String?) {
                 _state.update { it.copy(phase = "error", error = message ?: "Unknown error") }
             }
@@ -64,7 +65,7 @@ class ComposeAudioPlayer(
     override fun play() {
         val url = _state.value.sourceUrl ?: return
         try {
-            player.play(url)
+            (player ?: createPlayer().also { player = it }).play(url)
             _state.update { it.copy(phase = "playing", error = null) }
             startTicker()
         } catch (e: Exception) {
@@ -73,13 +74,13 @@ class ComposeAudioPlayer(
     }
 
     override fun pause() {
-        player.pause()
+        player?.pause()
         stopTicker()
         updateStateFromPlayer("paused")
     }
 
     override fun stop() {
-        player.stop()
+        player?.stop()
         stopTicker()
         _state.update {
             it.copy(
@@ -90,13 +91,13 @@ class ComposeAudioPlayer(
     }
 
     override fun seek(positionMs: Long) {
-        player.seekTo(positionMs)
+        player?.seekTo(positionMs)
         _state.update { it.copy(positionMs = positionMs) }
     }
 
     override fun release() {
         stopTicker()
-        player.release()
+        player?.release()
         scope.cancel()
     }
 
@@ -116,9 +117,9 @@ class ComposeAudioPlayer(
     }
 
     private fun updateStateFromPlayer(forcedPhase: String? = null) {
-        val currentPos = player.currentPosition() ?: 0L
-        val duration = player.currentDuration()
-        val libState = player.currentPlayerState()
+        val currentPos = player?.currentPosition() ?: 0L
+        val duration = player?.currentDuration()
+        val libState = player?.currentPlayerState()
 
         _state.update { current ->
             current.copy(

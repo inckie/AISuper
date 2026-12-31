@@ -160,6 +160,9 @@ High-performance SharedArrayBuffer + Atomics.wait/notify communication bridge en
 ### [[src:internals/tinyjs/http-service|http_service.js (Centralized HTTP Service & Cookie Jar)]]
 Host-managed HTTP networking providing parity with Ktor's `install(HttpCookies)`. Features multi-cookie parsing, subdomain matching, and HTTP 411 Length Required prevention.
 
+### [[src:internals/tinyjs/os-service|os_service.js (Device Information & Clipboard)]]
+The functions of the module `os`: battery, locale, theme, network state, subscriptions to their changes, and writing the clipboard. Only features whose manifest declares the module get them.
+
 ### [[src:internals/tinyjs/storage|storage.js (Scoped State Storage)]]
 Transient in-memory and file-backed persistent storage (`aisuper_storage.json`) with fine-grained scoping (`applet`, `feature`, `module`, `global`).
 
