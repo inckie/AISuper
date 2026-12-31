@@ -101,7 +101,8 @@ private class NativeSession(
 
     val applet = Applet(
         engineFactory = { createAppJSEngine("native:$id") },
-        resourceLoader = CallbackAppletResourceLoader(readFile, freeBuf, userData)
+        resourceLoader = CallbackAppletResourceLoader(readFile, freeBuf, userData),
+        keepDenials = false // The C++ client has no permission screen.
     )
 
     init {

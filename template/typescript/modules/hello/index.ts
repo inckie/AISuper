@@ -1,7 +1,10 @@
-declare function registerExports(id: string, methods: string[]): void;
-
 export function sayHello(name: string): string {
   return "Hello, " + name + " from TypeScript module!";
 }
 
-registerExports("hello", ["sayHello"]);
+registerExports("hello", [{
+  name: "sayHello",
+  description: "Greets a person",
+  parameters: [{ name: "name", type: "string", description: "Whom to greet" }],
+  readOnly: true
+}]);

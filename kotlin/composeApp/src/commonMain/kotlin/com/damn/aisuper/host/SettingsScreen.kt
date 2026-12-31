@@ -19,6 +19,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -33,6 +37,11 @@ fun SettingsScreen(
     onClose: () -> Unit,
     platformSettings: (@Composable () -> Unit)? = null
 ) {
+    var showPermissions by remember { mutableStateOf(false) }
+    if (showPermissions) {
+        PermissionsScreen(onClose = { showPermissions = false })
+        return
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -53,6 +62,10 @@ fun SettingsScreen(
                     if (hostState.canSelectDefaultDirectory) {
                         OutlinedButton(onClick = { hostActions.selectDefaultDirectory() }) { Text("Change folder") }
                     }
+                }
+                SettingsCard("Applet permissions") {
+                    Text("What each applet may do, and what its modules offer.", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { showPermissions = true }) { Text("Manage permissions") }
                 }
                 hostState.mcp?.let { mcp -> McpCard(mcp, onToggle = { hostActions.setMcpEnabled(it) }) }
             }

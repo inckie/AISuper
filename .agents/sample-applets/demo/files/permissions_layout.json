@@ -1,0 +1,22 @@
+{
+  "layout": {
+    "type": "Column",
+    "fillMaxSize": true,
+    "children": [
+      {
+        "type": "Row",
+        "fillMaxWidth": true,
+        "children": [
+          { "type": "Button", "text": "<< Back", "action": "launch:menu" },
+          { "type": "Text", "text": "Permissions Demo", "weight": 1, "classes": ["header_text"] }
+        ]
+      },
+      { "type": "Text", "id": "notes" },
+      { "type": "Button", "text": "Share notes (asks once)", "action": "shareNotes" },
+      { "type": "Button", "text": "Delete notes (asks every time)", "action": "clearNotes" },
+      { "type": "Button", "text": "Find my location (asks once)", "action": "locate" },
+      { "type": "Button", "text": "Load a page (allowed until you turn it off)", "action": "load" },
+      { "type": "Text", "id": "answer" }
+    ]
+  }
+}

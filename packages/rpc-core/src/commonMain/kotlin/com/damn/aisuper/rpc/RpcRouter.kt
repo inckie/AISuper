@@ -154,6 +154,16 @@ class RpcRouter(
             }
         }
 
+        context.authorize?.let { authorize ->
+            val cleanName = localMethod.removePrefix("$targetSurfaceName.")
+            // A method that the surface does not describe can do anything, so it is not taken for a harmless one.
+            val methodDesc = surface.descriptor().methods.firstOrNull { m -> m.name == cleanName || cleanName in m.aliases }
+                ?: MethodDescriptor(cleanName, "$targetSurfaceName.$cleanName", sensitivity = Sensitivity.SENSITIVE)
+            if (!authorize(methodDesc)) {
+                return RpcResult.Error(RpcErrorCodes.PERMISSION_DENIED, "Permission denied: ${methodDesc.qualifiedName}")
+            }
+        }
+
         return try {
             surface.invoke(localMethod, params, context)
         } catch (e: RpcException) {

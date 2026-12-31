@@ -6,6 +6,7 @@ import com.damn.aisuper.harness.DirFs
 import com.damn.aisuper.harness.McpServer
 import com.damn.aisuper.harness.OverlayFs
 import com.damn.aisuper.harness.appletJsonProblem
+import com.damn.aisuper.permissions.MemoryPermissionStore
 import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.Logger
@@ -56,7 +57,7 @@ class AiAgentTest {
             val folder = File(dir, AppletPackaging(DirFs(dir)).create("Test"))
             File(folder, "files/private.json").writeText("do-not-send") // not part of the manifest
             val overlay = OverlayFs(DirFs(folder))
-            val applet = Applet({ createAppJSEngine("test") }, overlay)
+            val applet = Applet({ createAppJSEngine("test") }, overlay, permissionStore = MemoryPermissionStore())
             val agent = AiAgent(McpServer(applet, logBuffer = logs, fs = overlay), overlay, logs, isNew, listOf("doc.md")) { "docs" }
             runBlocking {
                 val port = http.engine.resolvedConnectors().first().port
@@ -133,7 +134,7 @@ class AiAgentTest {
         try {
             val folder = File(dir, AppletPackaging(DirFs(dir)).create("Test"))
             val fs = DirFs(folder)
-            val server = McpServer(Applet({ createAppJSEngine("test") }, OverlayFs(fs)), logBuffer = LogBufferSink(), fs = fs)
+            val server = McpServer(Applet({ createAppJSEngine("test") }, OverlayFs(fs), permissionStore = MemoryPermissionStore()), logBuffer = LogBufferSink(), fs = fs)
             fun write(path: String, content: String) = runCatching {
                 runBlocking {
                     server.handleCallTool(JsonObject(mapOf(
@@ -225,7 +226,7 @@ class AiAgentTest {
                     setValue("object", await storageGetObject("feature", "object"));
                 }"""
         )
-        val applet = Applet({ createAppJSEngine("test") }, { files.getValue(it).encodeToByteArray() })
+        val applet = Applet({ createAppJSEngine("test") }, { files.getValue(it).encodeToByteArray() }, permissionStore = MemoryPermissionStore())
         val server = McpServer(applet, logBuffer = LogBufferSink(), fs = DirFs(File(".")))
         fun tool(name: String, args: String) = runBlocking {
             server.handleCallTool(JsonObject(mapOf("name" to JsonPrimitive(name), "arguments" to Json.parseToJsonElement(args)))).toString()
@@ -255,7 +256,7 @@ class AiAgentTest {
 
     @Test
     fun toolListDescribesScopesAndLists() {
-        val tools = McpServer(Applet({ createAppJSEngine("test") }, { error("unused") }), logBuffer = LogBufferSink(), fs = DirFs(File(".")))
+        val tools = McpServer(Applet({ createAppJSEngine("test") }, { error("unused") }, permissionStore = MemoryPermissionStore()), logBuffer = LogBufferSink(), fs = DirFs(File(".")))
             .handleListTools()["tools"]!!.jsonArray.associate { it.jsonObject["name"]!!.jsonPrimitive.content to it.jsonObject["inputSchema"]!!.jsonObject["properties"]!!.jsonObject }
         assertEquals("""["applet","feature","module","module.global"]""", tools["storage_set"]!!["scope"]!!.jsonObject["enum"].toString())
         assertEquals("""{"type":"string"}""", tools["action_send"]!!["args"]!!.jsonObject["items"].toString())

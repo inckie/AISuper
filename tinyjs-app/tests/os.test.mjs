@@ -3,9 +3,9 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { Worker as NodeWorker } from 'node:worker_threads';
 import { AppletSession } from '../src/backend/applet_session.js';
 import { OS_FUNCTIONS, OsSubscriptions, callOs, localeFields, networkType } from '../src/backend/os_service.js';
+import { WebWorker } from './web_worker.mjs';
 
 // OsFeatureModuleTest.kt expects the same answers from the Kotlin core.
 
@@ -102,22 +102,6 @@ test('splits locales and names network types like the Kotlin core', () => {
   assert.deepEqual(['wlp2s0', 'enp3s0', 'Ethernet 2', 'vEthernet (WSL)'].map((name) => networkType(name, false)), ['wifi', 'ethernet', 'ethernet', null]);
   assert.equal(networkType('en0', true), null);
 });
-
-/** Runs the real worker files in threads of Node, which has another interface for them. */
-class WebWorker {
-  constructor(url) {
-    this.thread = new NodeWorker(
-      `const { parentPort } = require('node:worker_threads');
-       globalThis.postMessage = (data) => parentPort.postMessage(data);
-       const ready = import(${JSON.stringify(url.href)});
-       parentPort.on('message', async (data) => { await ready; globalThis.onmessage({ data }); });`,
-      { eval: true }
-    );
-    this.thread.on('message', (data) => this.onmessage({ data }));
-  }
-  postMessage(data) { this.thread.postMessage(data); }
-  terminate() { this.thread.terminate(); }
-}
 
 test('only features that declare the module get the functions, and their JS modules too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'os-applet-'));

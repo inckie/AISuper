@@ -3,12 +3,16 @@ package com.damn.aisuper.modules.impl.http
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
+import com.damn.aisuper.modules.PERMISSION_DENIED
 import com.damn.aisuper.runtime.ModuleDefinition
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 class HttpFeatureModule : FeatureModule {
     override suspend fun attach(context: FeatureModuleContext) {
@@ -51,7 +55,15 @@ class HttpFeatureModule : FeatureModule {
 
 object HttpFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "http"
-    override val exposedFunctions: Set<String> = setOf("httpGet", "httpPost", "httpRequestRaw")
+    override val methods = NativeModules.methods.getValue(type)
+
+    /** As without a connection. */
+    override fun denied(function: String) = JsonPrimitive(
+        if (function == "httpRequestRaw") buildJsonObject {
+            put("status", 0)
+            put("error", PERMISSION_DENIED)
+        }.toString() else "Error: $PERMISSION_DENIED"
+    )
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         return HttpFeatureModule()

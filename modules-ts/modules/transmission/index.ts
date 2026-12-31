@@ -118,4 +118,25 @@ async function transmission_addTorrent(host: string, login: string | undefined, 
     return { ok: true };
 }
 
-registerExports("transmission", ["transmission_getTorrents", "transmission_pauseTorrent", "transmission_resumeTorrent", "transmission_addTorrent"]);
+const server = [
+    { name: "host", type: "string", description: "Address of the Transmission server" },
+    { name: "login", type: "string", required: false },
+    { name: "password", type: "string", required: false }
+] as const;
+const torrentId = { name: "id", type: "integer", description: "Id of the torrent" } as const;
+
+registerExports("transmission", [
+    { name: "transmission_getTorrents", description: "Lists the torrents", parameters: [...server], readOnly: true },
+    { name: "transmission_pauseTorrent", description: "Pauses a torrent", parameters: [...server, torrentId] },
+    { name: "transmission_resumeTorrent", description: "Resumes a torrent", parameters: [...server, torrentId] },
+    {
+        name: "transmission_addTorrent",
+        description: "Starts a new download",
+        parameters: [
+            ...server,
+            { name: "magnet", type: "string", description: "Magnet link or address of a torrent file" },
+            { name: "downloadDir", type: "string", required: false, description: "Folder on the server" },
+            { name: "paused", type: "boolean", required: false }
+        ]
+    }
+]);

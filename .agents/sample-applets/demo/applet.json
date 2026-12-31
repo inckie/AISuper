@@ -90,6 +90,26 @@
       "layout": "files/form_layout.json",
       "script": "files/form_script.js",
       "name": "Form Demo"
+    },
+    "permissions": {
+      "layout": "files/permissions_layout.json",
+      "script": "files/permissions_script.js",
+      "name": "Permissions Demo",
+      "modules": [
+        {
+          "type": "jsModule",
+          "name": "notes",
+          "script": "files/notes_module.js"
+        },
+        {
+          "type": "geolocation",
+          "name": "geoMain"
+        },
+        {
+          "type": "http",
+          "name": "httpMain"
+        }
+      ]
     }
   }
 }

@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,7 +9,17 @@ const modulesTsRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(modulesTsRoot, "..");
 const templateRoot = path.join(repoRoot, "template");
 
+/** TinyJS runs the sources as they are, so it gets JavaScript. Without the first comment, which is a wiki page. */
+const toJavaScript = (source, name) =>
+  `// A copy of packages/rpc-core-ts/src/${name}. Do not edit: run \`npm run sync-template\` in modules-ts.\n` +
+  stripTypeScriptTypes(source).replace(/^\/\*\*[\s\S]*?\*\/\s*/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimStart();
+
 const filesToSync = [
+  ...["permissions", "nativeModules"].map((name) => ({
+    src: path.join(repoRoot, "packages", "rpc-core-ts", "src", `${name}.ts`),
+    dest: path.join(repoRoot, "tinyjs-app", "src", "backend", "shared", `${name}.js`),
+    convert: (source) => toJavaScript(source, `${name}.ts`)
+  })),
   {
     src: path.join(modulesTsRoot, "types", "runtime-globals.d.ts"),
     dest: path.join(templateRoot, "typescript", "types", "runtime-globals.d.ts")
@@ -35,8 +46,8 @@ const filesToSync = [
 const check = process.argv.includes("--check");
 const read = async (file) => (await fs.readFile(file, "utf8")).replaceAll("\r\n", "\n");
 
-for (const { src, dest } of filesToSync) {
-  const source = await read(src); // a missing source stops the script with an error
+for (const { src, dest, convert = (it) => it } of filesToSync) {
+  const source = convert(await read(src)); // a missing source stops the script with an error
   const name = path.relative(repoRoot, dest);
   if (!check) {
     await fs.mkdir(path.dirname(dest), { recursive: true });

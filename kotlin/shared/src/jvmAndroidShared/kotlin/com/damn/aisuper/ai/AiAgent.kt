@@ -425,7 +425,7 @@ class AiAgent(
         private const val MAX_RESULT = 60_000
         private val EDIT_TOOLS = setOf(
             "file_list", "file_read", "file_write", "file_edit", "file_delete",
-            "fs_status", "applet_reload", "feature_launch", "logs_tail"
+            "fs_status", "applet_reload", "feature_launch", "logs_tail", "modules_list"
         )
         private val NEW_APPLET_TOOLS = setOf("fs_commit", "action_send", "values_get")
         private val LAUNCHING_TOOLS = setOf("applet_reload", "feature_launch", "action_send")

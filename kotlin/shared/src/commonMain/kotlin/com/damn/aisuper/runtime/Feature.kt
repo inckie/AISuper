@@ -9,6 +9,9 @@ import com.damn.aisuper.layout.parseLayoutLogged
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleHost
 import com.damn.aisuper.modules.buildFeatureModuleFactories
+import com.damn.aisuper.permissions.AppletPermissions
+import com.damn.aisuper.rpc.RpcSurface
+import com.damn.aisuper.rpc.SurfaceDescriptor
 import com.damn.aisuper.rpc.SurfaceRegistry
 import com.damn.aisuper.rpc.Surfaces
 import com.damn.aisuper.storage.StateStorage
@@ -52,7 +55,11 @@ class Feature(
     /** Presentation mode: APP (default) or WIDGET (interactive home-screen / live tile). */
     private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP,
     /** Ambient tile registry receiving TileReport updates emitted by this feature. */
-    private val tileRegistry: TileReportRegistry? = TileReports
+    private val tileRegistry: TileReportRegistry? = TileReports,
+    /** Checks the calls to protected module functions. Null protects nothing. */
+    private val permissions: AppletPermissions? = null,
+    /** Names of the modules in the whole manifest. */
+    private val declaredModules: Set<String> = emptySet()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -112,7 +119,9 @@ class Feature(
             moduleHost = FeatureModuleHost(
                 factories = factories,
                 definitions = definition.modules,
-                surfaceRegistry = surfaceRegistry
+                surfaceRegistry = surfaceRegistry,
+                permissions = permissions,
+                declaredModules = declaredModules
             )
 
             // Register getValue function for the script to use (SYNC)
@@ -385,6 +394,12 @@ class Feature(
             Logger.e("Runtime", "TileReport") { "failed to parse TileReport: ${e.message}" }
         }
     }
+
+    /** What the modules of this feature can do. */
+    fun moduleDescriptions(): List<SurfaceDescriptor> = moduleHost?.descriptions().orEmpty()
+
+    /** The modules of this feature, called without a permission check unless the call context has one. */
+    fun moduleSurfaces(): List<RpcSurface> = moduleHost?.attachedSurfaces().orEmpty()
 
     fun handleModuleCommand(moduleType: String, target: String, command: String, args: List<JsonElement> = emptyList()) {
         moduleHost?.handleCommand(moduleType, target, command, args)

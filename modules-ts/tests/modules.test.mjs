@@ -14,7 +14,7 @@ function loadModule(name) {
   const exported = [];
   const scope = vm.createContext({
     httpGet: (...args) => globalThis.httpGet(...args),
-    registerExports: (_module, names) => exported.push(...names),
+    registerExports: (_module, names) => exported.push(...names.map((it) => it.name ?? it)),
   });
   vm.runInContext(transformSync(source, { loader: "ts", target: "es2019" }).code, scope);
   return { scope, exported };

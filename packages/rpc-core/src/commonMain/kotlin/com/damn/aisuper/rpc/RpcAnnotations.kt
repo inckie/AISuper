@@ -25,7 +25,9 @@ annotation class RpcMethod(
     val description: String = "",
     val returnsDescription: String = "",
     val exposeInMcp: Boolean = true,
-    val readOnly: Boolean = false
+    val readOnly: Boolean = false,
+    val sensitivity: Sensitivity = Sensitivity.NORMAL,
+    val permission: String = ""
 )
 
 /**

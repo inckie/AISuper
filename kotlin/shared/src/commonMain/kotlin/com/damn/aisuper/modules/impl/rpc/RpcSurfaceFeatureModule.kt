@@ -3,6 +3,7 @@ package com.damn.aisuper.modules.impl.rpc
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.rpc.RemoteRpcSurface
 import com.damn.aisuper.rpc.RpcCallContext
 import com.damn.aisuper.rpc.RpcParams
@@ -36,7 +37,7 @@ class RpcSurfaceFeatureModuleFactory(
 
     override val type: String = "rpcSurface"
 
-    override val exposedFunctions: Set<String> = setOf("rpc_discover", "rpc_call")
+    override val methods = NativeModules.methods.getValue(type)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         val remoteUrl = definition.config["url"]?.trim()?.takeIf { it.isNotEmpty() }
@@ -76,7 +77,9 @@ private class RpcSurfaceFeatureModule(
     private var mountedRemoteSurfaceName: String? = null
 
     override suspend fun attach(context: FeatureModuleContext) {
-        if (!remoteUrl.isNullOrBlank()) {
+        val mayConnect = remoteUrl != null &&
+            context.authorize?.invoke(NativeModules.methods.getValue("rpcSurface").first { it.name == "rpc_call" }) != false
+        if (!remoteUrl.isNullOrBlank() && mayConnect) {
             val transport = KtorHttpRpcTransport(
                 endpointUrl = remoteUrl,
                 customHeaders = customHeaders
@@ -94,7 +97,9 @@ private class RpcSurfaceFeatureModule(
 
         val callCtx = RpcCallContext(
             caller = "aisuper:$moduleName",
-            transport = "aisuper-feature-module"
+            transport = "aisuper-feature-module",
+            // The permissions of this applet count, not those of the applet that owns the surface.
+            authorize = context.authorize
         )
 
         context.registerSuspendFunction("rpc_discover") { args ->

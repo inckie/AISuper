@@ -3,6 +3,8 @@ package com.damn.aisuper.modules.impl.mcp
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
+import com.damn.aisuper.modules.PERMISSION_DENIED
 import com.damn.aisuper.modules.impl.rpc.KtorHttpRpcTransport
 import com.damn.aisuper.rpc.RemoteRpcSurface
 import com.damn.aisuper.rpc.RpcParams
@@ -148,7 +150,8 @@ class McpHttpFeatureModule(
 
 object McpHttpFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "mcpHttp"
-    override val exposedFunctions: Set<String> = setOf("mcpServerInfo", "mcpListTools", "mcpCall")
+    override val methods = NativeModules.methods.getValue(type)
+    override fun denied(function: String) = JsonPrimitive("Error: $PERMISSION_DENIED")
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         val serverName = definition.name

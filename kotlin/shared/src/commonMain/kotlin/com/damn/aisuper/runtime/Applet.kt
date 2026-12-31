@@ -2,6 +2,10 @@ package com.damn.aisuper.runtime
 
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.AppletUI
+import com.damn.aisuper.permissions.AppletPermissions
+import com.damn.aisuper.permissions.PermissionQuestion
+import com.damn.aisuper.permissions.PermissionStore
+import com.damn.aisuper.permissions.SavedPermissions
 import com.damn.aisuper.storage.StateStorage
 import com.damn.aisuper.storage.StateStorageFactory
 import com.damn.aisuper.storage.StorageContext
@@ -38,7 +42,10 @@ import com.damn.aisuper.modal.ModalHostState
 class Applet(
     private val engineFactory: () -> AppJSEngine,
     private val resourceLoader: AppletResourceLoader,
-    private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP
+    private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP,
+    private val permissionStore: PermissionStore = SavedPermissions,
+    /** False for a host without a permission screen: a refusal then ends with the run. */
+    private val keepDenials: Boolean = true
 ) {
     private val _currentFeature = MutableStateFlow<Feature?>(null)
     val currentFeature = _currentFeature.asStateFlow()
@@ -61,6 +68,18 @@ class Applet(
 
     private var manifest: AppletManifest? = null
 
+    /** Checks the calls of the running applet to protected functions; new with every start of the applet. */
+    var permissions: AppletPermissions? = null
+        private set
+
+    private suspend fun askPermission(question: PermissionQuestion) = modalHost.ask(
+        title = question.title,
+        message = question.message,
+        confirmText = "Allow",
+        cancelText = "Don't allow",
+        isDestructive = question.isDestructive
+    )
+
     suspend fun loadApplet(
         manifestPath: String,
         entryFeatureId: String? = null) {
@@ -74,6 +93,13 @@ class Applet(
             val json = Json { ignoreUnknownKeys = true }
             manifest = json.decodeFromString<AppletManifest>(jsonString)
             _currentManifest.value = manifest
+            permissions = AppletPermissions(
+                appletId = manifest!!.id,
+                appletName = manifest!!.name,
+                store = permissionStore,
+                keepDenials = keepDenials,
+                ask = if (presentationMode == FeaturePresentationMode.APP) ::askPermission else null
+            )
 
             ui.loadStyleSheets(json, manifest, resourceLoader)
 
@@ -219,6 +245,7 @@ class Applet(
         val featureDef = manifest?.features?.get(featureId)
         if (featureDef != null) {
             _currentFeature.value?.close()
+            modalHost.dismissAll()
 
             val storageContext = StorageContext(appletId = manifest!!.id, featureId = featureId)
 
@@ -237,7 +264,9 @@ class Applet(
                 transientBackend = appletTransientStorage,
                 persistentBackend = appletPersistentStorage,
                 storageContext = storageContext,
-                presentationMode = presentationMode
+                presentationMode = presentationMode,
+                permissions = permissions,
+                declaredModules = manifest!!.features.values.flatMap { it.modules }.map { it.name }.toSet()
             )
             _currentFeature.value = feature
             feature.load()
@@ -269,7 +298,7 @@ class Applet(
     }
 
     fun close() {
-        modalHost.dismissCurrent()
+        modalHost.dismissAll()
         _currentFeature.value?.close()
     }
 }

@@ -34,10 +34,29 @@ import { SyncRpcBuffer, SyncRpcHost } from './sync_rpc.js';
 import { StateStorage } from './storage.js';
 import { HttpService } from './http_service.js';
 import { OS_FUNCTIONS, OsSubscriptions, callOs } from './os_service.js';
+import { savedPermissions } from './permission_file.js';
+import { NATIVE_MODULES } from './shared/nativeModules.js';
+import { AppletPermissions, PERMISSION_DENIED, describeExports, describeModule } from './shared/permissions.js';
+
+/** The native modules of this core. The functions of `http` are there without a module in the manifest. */
+const NATIVE_TYPES = ['http', 'os'];
+const nativeMethods = new Map(NATIVE_TYPES.flatMap((type) => NATIVE_MODULES.modules[type].map((it) => [it.name, { ...it, qualifiedName: `${type}.${it.name}` }])));
+
+/** As without a connection for `http`, like the Kotlin core. */
+function denied(method) {
+  if (method === 'httpRequestRaw') return JSON.stringify({ status: 0, error: PERMISSION_DENIED });
+  if (method === 'httpGet' || method === 'httpPost') return `Error: ${PERMISSION_DENIED}`;
+  return { success: false, error: PERMISSION_DENIED };
+}
 
 export class AppletSession {
-  /** @param app The app object of TinyJS, for the module `os`. */
-  constructor(sessionId, manifestPath, onStateChange = null, app = null) {
+  /**
+   * @param app The app object of TinyJS, for the module `os`.
+   * @param permissionStore The user's choices for all applets.
+   */
+  constructor(sessionId, manifestPath, onStateChange = null, app = null, permissionStore = savedPermissions()) {
+    this.permissionStore = permissionStore;
+    this.permissions = null; // AppletPermissions of the loaded applet
     this.app = app;
     this.osSubscriptions = new OsSubscriptions(app, (name, args) => this.invokeWorker(name, args));
     this.sessionId = sessionId;
@@ -67,9 +86,30 @@ export class AppletSession {
     this.subscriptionCounter = 0;
     this.valueSubscriptions = new Map(); // key -> Array<{ id, callbackName }>
     this.pendingInvocations = new Map(); // id -> { resolve, reject }
-    this.activeModal = null; // { id, title, message, confirmText, cancelText, isDestructive }
+    this.modals = []; // Open dialogs, the shown one first: { view, answer }
     this.nativeFunctions = []; // Functions of the native modules that the current feature declares
-    this.jsModules = new Map(); // name -> { name, worker, exports: Set, pendingInvocations: Map }
+    this.jsModules = new Map(); // name -> { name, worker, exports: Map (name -> description), pendingInvocations: Map }
+  }
+
+  /** The dialog that is shown: { id, title, message, confirmText, cancelText, isDestructive } */
+  get activeModal() {
+    return this.modals[0]?.view ?? null;
+  }
+
+  /** Dialogs wait for each other: an applet cannot close a permission question by opening a dialog of its own. */
+  openModal(view, answer) {
+    this.modals.push({ view, answer });
+    this.notifyStateChange('modal_request');
+  }
+
+  /** The scripts that wait for these dialogs end. */
+  closeModals() {
+    for (const { answer } of this.modals.splice(0)) answer(null);
+  }
+
+  askPermission(question) {
+    const id = `permission_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    return new Promise((resolve) => this.openModal({ id, ...question }, resolve));
   }
 
   resolvePath(relativePath) {
@@ -94,6 +134,9 @@ export class AppletSession {
     // 1. Read and parse manifest
     const manifestJson = await this.readTextFile(this.manifestPath);
     this.manifest = JSON.parse(manifestJson);
+    this.permissions = new AppletPermissions(
+      this.manifest.id, this.manifest.name || '', this.permissionStore, (question) => this.askPermission(question)
+    );
 
     // 2. Load all style sheets
     this.stylesById = {};
@@ -143,7 +186,7 @@ export class AppletSession {
     const modRecord = {
       name,
       worker,
-      exports: new Set(),
+      exports: new Map(),
       pendingInvocations: new Map()
     };
 
@@ -163,11 +206,7 @@ export class AppletSession {
       }
 
       if (msg.type === 'exports_registered') {
-        if (Array.isArray(msg.exports)) {
-          for (const fn of msg.exports) {
-            modRecord.exports.add(fn);
-          }
-        }
+        for (const method of describeExports(name, msg.exports)) modRecord.exports.set(method.name, method);
         return;
       }
 
@@ -269,7 +308,7 @@ export class AppletSession {
 
     this.currentFeatureId = featureId;
     this.valueSubscriptions.clear();
-    this.activeModal = null;
+    this.closeModals();
 
     // Load initial layout for feature
     const initialLayoutPath = featureDef.layout || (featureDef.layouts ? Object.values(featureDef.layouts)[0] : null);
@@ -296,6 +335,10 @@ export class AppletSession {
 
     this.nativeFunctions = allModuleDefs.some((it) => it.type === 'os') ? OS_FUNCTIONS : [];
 
+    const native = allModuleDefs.filter((it) => NATIVE_TYPES.includes(it.type));
+    if (!native.some((it) => it.type === 'http')) native.push({ type: 'http', name: 'http' });
+    const descriptions = native.map((it) => describeModule(it.name, `Native module '${it.type}'`, NATIVE_MODULES.modules[it.type]));
+
     for (const modDef of allModuleDefs) {
       if (modDef.type === 'jsModule' || modDef.type === 'js') {
         try {
@@ -303,13 +346,17 @@ export class AppletSession {
           modRecord.worker.postMessage({ type: 'nativeFunctions', names: this.nativeFunctions });
           activeModuleProxies.push({
             name: modRecord.name,
-            exports: Array.from(modRecord.exports)
+            exports: Array.from(modRecord.exports.keys())
           });
+          descriptions.push(describeModule(modRecord.name, `JS module '${modRecord.name}'`, [...modRecord.exports.values()]));
         } catch (err) {
           console.error(`[AppletSession] Failed to load module '${modDef.name}':`, err);
         }
       }
     }
+
+    const declared = [this.manifest, ...Object.values(this.manifest.features)].flatMap((it) => (Array.isArray(it.modules) ? it.modules : []));
+    await this.permissions.describe(descriptions, ['http', ...declared.map((it) => it.name)]);
 
     // Allocate SharedArrayBuffer (512 KB) and setup sync RPC host
     const sab = SyncRpcBuffer.create(512 * 1024);
@@ -329,11 +376,10 @@ export class AppletSession {
       }
 
       if (msg.type === 'modal_request') {
-        this.activeModal = {
-          id: msg.id,
-          ...msg.options
-        };
-        this.notifyStateChange('modal_request');
+        const worker = this.activeWorker;
+        this.openModal({ id: msg.id, ...msg.options }, (confirmed) => {
+          worker?.postMessage({ type: 'modal_response', id: msg.id, confirmed: confirmed === true });
+        });
         return;
       }
 
@@ -387,6 +433,14 @@ export class AppletSession {
       featureId: this.currentFeatureId || 'unknown',
       moduleName
     };
+
+    if (method === 'callModule') {
+      const exported = this.jsModules.get(args[0])?.exports.get(args[1]);
+      if (!exported) throw new Error(`Module '${args[0]}' has no exported function '${args[1]}'`);
+      if (!(await this.permissions.authorize(exported))) return denied(method);
+    } else if (nativeMethods.has(method) && this.permissions && !(await this.permissions.authorize(nativeMethods.get(method)))) {
+      return denied(method);
+    }
 
     // Checked here too, because a script can send any method name.
     if (OS_FUNCTIONS.includes(method)) {
@@ -617,13 +671,8 @@ export class AppletSession {
   }
 
   respondToModal(id, confirmed) {
-    if (this.activeModal && this.activeModal.id === id && this.activeWorker) {
-      this.activeWorker.postMessage({
-        type: 'modal_response',
-        id,
-        confirmed: Boolean(confirmed)
-      });
-      this.activeModal = null;
+    if (this.activeModal?.id === id) {
+      this.modals.shift().answer(Boolean(confirmed));
       this.notifyStateChange('modal_response');
       return true;
     }
@@ -664,7 +713,7 @@ export class AppletSession {
       } catch (_) {}
     }
     this.jsModules.clear();
-    this.activeModal = null;
+    this.closeModals();
     this.pendingInvocations.clear();
     this.valueSubscriptions.clear();
   }

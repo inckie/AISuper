@@ -60,7 +60,8 @@ fun main(args: Array<String>) {
 
         val applet = Applet(
             engineFactory = { createAppJSEngine("app-ui") },
-            resourceLoader = resolved.provider.createLoader()
+            resourceLoader = resolved.provider.createLoader(),
+            keepDenials = false // The terminal has no permission screen.
         )
         activeApplet = applet
 

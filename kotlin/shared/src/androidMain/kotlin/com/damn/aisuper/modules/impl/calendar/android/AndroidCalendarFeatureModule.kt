@@ -8,6 +8,7 @@ import com.damn.aisuper.calendar.AndroidCalendar
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.damn.aisuper.runtime.ModuleDefinition
 import kotlinx.coroutines.CancellationException
@@ -78,7 +79,8 @@ class AndroidCalendarFeatureModule : FeatureModule {
 
 object AndroidCalendarFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "calendar"
-    override val exposedFunctions: Set<String> = setOf("calRequestPermission", "calGetAccounts", "calGetEvents")
+    override val methods = NativeModules.methods.getValue(type)
+    override fun denied(function: String) = if (function == "calRequestPermission") JsonPrimitive(false) else super.denied(function)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule = AndroidCalendarFeatureModule()
 }

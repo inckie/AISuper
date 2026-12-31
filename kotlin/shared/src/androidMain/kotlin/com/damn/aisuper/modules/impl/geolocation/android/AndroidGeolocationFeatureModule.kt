@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.damn.aisuper.runtime.ModuleDefinition
 import kotlinx.serialization.json.JsonNull
@@ -113,6 +114,8 @@ class AndroidGeolocationFeatureModule : FeatureModule {
 
 object AndroidGeolocationFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "geolocation"
+    override val methods = NativeModules.methods.getValue(type)
+    override fun denied(function: String) = if (function == "geoRequestPermission") JsonPrimitive(false) else super.denied(function)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         return AndroidGeolocationFeatureModule()

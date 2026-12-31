@@ -19,6 +19,9 @@ export type RpcParamType = 'string' | 'number' | 'integer' | 'boolean' | 'object
 export type SurfaceKind = 'os' | 'native_module' | 'js_pod' | 'remote_pod' | 'plugin';
 export type SurfaceLocation = 'local' | 'remote';
 
+/** How careful the host is before an applet may call a method; `Sensitivity` in Kotlin. */
+export type Sensitivity = 'normal' | 'sensitive' | 'destructive';
+
 export interface ParamDescriptor {
   name: string;
   type: RpcParamType;
@@ -38,6 +41,10 @@ export interface MethodDescriptor {
   returnsDescription?: string;
   exposeInMcp: boolean;
   readOnly: boolean;
+  /** Left out for `normal`. */
+  sensitivity?: Sensitivity;
+  /** The permission that covers this method. Methods with the same one are allowed together. */
+  permission?: string;
 }
 
 export interface SurfaceDescriptor {
@@ -114,6 +121,8 @@ interface StoredMethodMeta {
   returnsDescription: string;
   exposeInMcp: boolean;
   readOnly: boolean;
+  sensitivity?: Sensitivity;
+  permission?: string;
   parameters?: ParamDescriptor[];
 }
 
@@ -156,6 +165,8 @@ export interface RpcMethodOptions {
   returnsDescription?: string;
   exposeInMcp?: boolean;
   readOnly?: boolean;
+  sensitivity?: Sensitivity;
+  permission?: string;
 }
 
 export interface RpcParamSpec {
@@ -203,6 +214,8 @@ export function rpcMethod(options: RpcMethodOptions = {}) {
       returnsDescription: options.returnsDescription || '',
       exposeInMcp: options.exposeInMcp !== false,
       readOnly: Boolean(options.readOnly),
+      sensitivity: options.sensitivity,
+      permission: options.permission,
     };
   };
 }
@@ -338,6 +351,8 @@ export class ReflectiveTsRpcSurface<T extends Record<string, any>> implements Rp
           returnsDescription: m.returnsDescription,
           exposeInMcp: m.exposeInMcp,
           readOnly: m.readOnly,
+          ...(m.sensitivity && m.sensitivity !== 'normal' ? { sensitivity: m.sensitivity } : {}),
+          ...(m.permission ? { permission: m.permission } : {}),
         };
         const entry = { descriptor: desc, propertyKey: m.propertyKey };
         this.orderedDescriptors.push(desc);

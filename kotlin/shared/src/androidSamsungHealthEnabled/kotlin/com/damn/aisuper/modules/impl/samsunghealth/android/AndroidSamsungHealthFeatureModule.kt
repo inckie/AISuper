@@ -5,6 +5,8 @@ import androidx.annotation.RequiresApi
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
+import com.damn.aisuper.modules.PERMISSION_DENIED
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.samsung.android.sdk.health.data.HealthDataService
@@ -51,17 +53,6 @@ private const val SDK_VERSION = "1.1.0"
 private const val MMOL_TO_MGDL = 18.0182
 private const val DEFAULT_READ_LIMIT = 1000
 private const val SAMSUNG_HEALTH_MODULE_TYPE = "samsungHealth"
-
-private val SAMSUNG_HEALTH_EXPOSED_FUNCTIONS: Set<String> = setOf(
-    "shGetStatus",
-    "shRequestPermissions",
-    "shReadBloodGlucose",
-    "shReadNutrition",
-    "shReadSteps",
-    "shReadActivitySummary",
-    "shReadExercises",
-    "shReadChanges"
-)
 
 private fun samsungHealthUnavailableJson(message: String): JsonObject = buildJsonObject {
     put("ok", JsonPrimitive(false))
@@ -737,7 +728,8 @@ class AndroidSamsungHealthFeatureModule : FeatureModule {
 
 object AndroidSamsungHealthFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = SAMSUNG_HEALTH_MODULE_TYPE
-    override val exposedFunctions: Set<String> = SAMSUNG_HEALTH_EXPOSED_FUNCTIONS
+    override val methods = NativeModules.methods.getValue(type)
+    override fun denied(function: String) = samsungHealthErrorJson(PERMISSION_DENIED, "PERMISSION_DENIED")
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         return AndroidSamsungHealthFeatureModule()

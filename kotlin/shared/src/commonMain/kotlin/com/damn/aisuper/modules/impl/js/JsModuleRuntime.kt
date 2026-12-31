@@ -4,15 +4,18 @@ import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.impl.rpc.DescribableFeatureModule
+import com.damn.aisuper.rpc.MethodDescriptor
+import com.damn.aisuper.rpc.ParamDescriptor
 import com.damn.aisuper.runtime.AppletResourceLoader
 import com.damn.aisuper.runtime.JsModuleDefinition
 import com.damn.aisuper.runtime.ModuleDefinition
+import com.damn.aisuper.toolbox.ParameterType
 import com.damn.aisuper.util.Logger
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Isolated JS module runtime with its own VM.
@@ -20,18 +23,33 @@ import kotlinx.serialization.json.jsonPrimitive
  * Lifetime: created and loaded at Applet scope; attached/detached per Feature.
  *
  * Script contract:
- *   registerExports("moduleName", ["fn1", "fn2", ...])
+ *   registerExports("moduleName", ["fn1", { name: "fn2", description: "…", parameters: [...], sensitivity: "destructive" }])
  */
 class JsModuleRuntime(
     val id: String,
     private val definition: JsModuleDefinition,
     private val engine: AppJSEngine,
     private val resourceLoader: AppletResourceLoader
-) : FeatureModule {
+) : FeatureModule, DescribableFeatureModule {
     private var isScriptLoaded: Boolean = false
 
-    /** Exported function names declared by the module via registerExports(). */
-    val exports: MutableList<String> = mutableListOf()
+    /** What the module declared with registerExports(), by function name. */
+    private val exports = linkedMapOf<String, MethodDescriptor>()
+
+    override fun methodDescriptors(surfaceName: String): List<MethodDescriptor> = exports.values.toList()
+
+    /** A plain name, or an object like the JSON of [MethodDescriptor]. */
+    private fun export(element: JsonElement) {
+        val json = element as? JsonObject ?: JsonObject(mapOf("name" to element))
+        val method = MethodDescriptor.fromJson(id, json) ?: return
+        exports[method.name] = method.copy(
+            qualifiedName = "$id.${method.name}",
+            aliases = listOf("${id}_${method.name}"),
+            parameters = if ("parameters" in json) method.parameters else ANY_ARGS,
+            // With the name of the module, so that an applet cannot name its own permission "location".
+            permission = method.permission?.let { "$id.$it" }
+        )
+    }
 
     private var currentImport: ModuleDefinition? = null
     private var currentDeclaredHostFunctions: Set<String> = emptySet()
@@ -52,14 +70,10 @@ class JsModuleRuntime(
         engine.registerFunction("registerExports") { args ->
             Logger.i("JsModule", id) { "registerExports called args=${safeArgs(args)}" }
             // args[0] = module name (ignored, we already know it as 'id')
-            // args[1] = JsonArray of function name strings
+            // args[1] = JsonArray of function names, or of objects that also describe the function
             if (args.size >= 2) {
                 try {
-                    val array = args[1].jsonArray
-                    for (elem in array) {
-                        val name = elem.jsonPrimitive.contentOrNull
-                        if (!name.isNullOrBlank()) exports.add(name)
-                    }
+                    args[1].jsonArray.forEach(::export)
                 } catch (e: Exception) {
                     Logger.e("JsModule", id) { "registerExports parse error: ${e.message}" }
                 }
@@ -74,7 +88,7 @@ class JsModuleRuntime(
         engine.loadScript(scriptContent)
         isScriptLoaded = true
 
-        Logger.i("JsModule", id) { "loaded, exports: $exports" }
+        Logger.i("JsModule", id) { "loaded, exports: ${exports.keys}" }
     }
 
     override suspend fun attach(context: FeatureModuleContext) {
@@ -96,7 +110,7 @@ class JsModuleRuntime(
             Logger.i("JsModule", "Feature:${context.hashCode()}", id) { "bridged host functions: $functionsToBridge" }
         }
 
-        for (exportedFn in exports) {
+        for (exportedFn in exports.keys) {
             val proxyName = "${id}_${exportedFn}"
             context.registerSuspendFunction(proxyName) { args ->
                 Logger.i("JsModule", id) { "proxy -> $proxyName args=${safeArgs(args)}" }
@@ -156,6 +170,8 @@ class JsModuleRuntime(
         return value?.toString()?.replace("\n", " ")?.take(220) ?: "null"
     }
 }
+
+private val ANY_ARGS = listOf(ParamDescriptor("args", ParameterType.ARRAY, "Positional arguments array", required = false))
 
 /**
  * Factory for [JsModuleRuntime] modules.

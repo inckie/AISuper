@@ -6,3 +6,4 @@ export {
   invalidateAppletBundleCache,
   type AppletSourceDescriptor,
 } from './appletLoader';
+export { PermissionsPanel } from './PermissionsPanel';
