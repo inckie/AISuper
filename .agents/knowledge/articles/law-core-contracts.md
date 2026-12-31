@@ -3,7 +3,7 @@ categories:
 - project-laws
 created: '2026-12-25T23:05:51.406391+00:00'
 id: law-core-contracts
-modified: '2026-12-25T23:26:49.754817+00:00'
+modified: '2026-12-31T19:00:00.000000+00:00'
 tags:
 - laws
 - architecture
@@ -18,7 +18,7 @@ type: leaf
 
 **Reason.** It follows from principle 2 of the [[project-laws|constitution]]. Applets are written once, usually by an AI that never sees the runtime. Independent cores are welcome, because the contract is what binds them, not shared code.
 
-**Scope.** The Kotlin core in `:shared` and the JavaScript core in [[tinyjs-runtime|TinyJS]]. FluentOS has another JavaScript core that runs in the browser, which has known limits because of its environment.
+**Scope.** The Kotlin core in `:shared` and the JavaScript core in `packages/rpc-core-ts/src/appletCore.ts`. [[tinyjs-runtime|TinyJS]] and FluentOS both extend the JavaScript core. FluentOS runs it in the browser, which has known limits because of its environment.
 
 **Contract for applets.** Five rules make the cores interchangeable:
 

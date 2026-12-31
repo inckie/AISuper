@@ -237,6 +237,81 @@
       ]
     },
     {
+      "name": "a JS module can open a dialog too, and it waits for those that are open",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "notes", "script": "notes.js" }] } },
+      "files": {
+        "notes.js": ["registerExports('notes', ['clear']);", "async function clear() { return (await confirm({ message: 'Clear?' })) ? 'cleared' : 'kept'; }"],
+        "main.js": ["async function ask() { var first = confirm('First?'); setValue('notes', await notes_clear()); setValue('first', await first); }"]
+      },
+      "steps": [
+        { "action": "ask" },
+        { "answers": { "First?": false, "Clear?": true } },
+        { "values": { "notes": "cleared", "first": false } }
+      ]
+    },
+    {
+      "name": "a value is a copy, for the script that sets it and for the one that gets it",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "function initialize() {",
+          "  var list = ['a'];",
+          "  setValue('list', list);",
+          "  list.push('b');",
+          "  getValue('list').push('c');",
+          "  setValue('seen', getValue('list'));",
+          "  setValue('null', null);",
+          "  setValue('null seen', getValue('null') === null);",
+          "}"
+        ]
+      },
+      "steps": [{ "values": { "list": ["a"], "seen": ["a"], "null": null, "null seen": true } }]
+    },
+    {
+      "name": "storage keeps strings, and objects as JSON",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "async function fails(call) { try { await call(); return false; } catch (e) { return true; } }",
+          "async function initialize() {",
+          "  setValue('put', [await storagePut('feature', 'text', 'two words'), await storagePutObject('feature', 'object', { a: [1] })]);",
+          "  setValue('object', await storageGetObject('feature', 'object'));",
+          "  setValue('object as text', await storageGet('feature', 'object'));",
+          "  setValue('text as object', await storageGetObject('feature', 'text'));",
+          "  await storagePut('feature', 'number', 5);",
+          "  setValue('number', await storageGet('feature', 'number'));",
+          "  setValue('no string', [await fails(() => storagePut('feature', 'text', null)), await fails(() => storagePut('feature', 'text', {}))]);",
+          "  setValue('kept', await storageGet('feature', 'text'));",
+          "  await storageDelete('feature', 'text');",
+          "  setValue('deleted', await storageGet('feature', 'text'));",
+          "  setValue('wrong scope', await fails(() => storageGet('aplet', 'text')));",
+          "}"
+        ]
+      },
+      "steps": [
+        {
+          "values": {
+            "put": ["two words", { "a": [1] }], "object": { "a": [1] }, "object as text": "{\"a\":[1]}", "text as object": null, "number": "5",
+            "no string": [true, true], "kept": "two words", "deleted": null, "wrong scope": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a theme or framework that does not exist changes nothing",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "async function initialize() {",
+          "  var before = [getCurrentTheme(), getCurrentFramework()].join();",
+          "  setValue('changed', [await setCurrentTheme('missing'), await setCurrentFramework('missing')]);",
+          "  setValue('same', before === [getCurrentTheme(), getCurrentFramework()].join());",
+          "}"
+        ]
+      },
+      "steps": [{ "values": { "changed": [false, false], "same": true } }]
+    },
+    {
       "name": "getFeatures lists the features, and one without a name by its id",
       "features": { "main": { "script": "main.js", "name": "Main menu" }, "second": { "script": "main.js" } },
       "files": { "main.js": ["function initialize() { setValue('features', getFeatures()); }"] },

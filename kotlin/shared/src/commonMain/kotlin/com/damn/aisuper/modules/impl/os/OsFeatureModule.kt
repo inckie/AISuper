@@ -61,7 +61,7 @@ internal expect val osPlatform: OsPlatform
 @Suppress("EnumEntryName")
 internal enum class OsValue { battery, locale, theme, network }
 
-/** The JavaScript core has the same contract in tinyjs-app/src/backend/os_service.js. */
+/** The JavaScript core has the same contract in packages/rpc-core-ts/src/osModule.ts. */
 internal class OsFeatureModule(private val os: OsPlatform = osPlatform) : FeatureModule {
     /** By value and name of the function in the feature script. */
     private val subscriptions = mutableMapOf<Pair<OsValue, String>, Job>()

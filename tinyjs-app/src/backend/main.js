@@ -105,7 +105,8 @@ export const api = {
     if (!session) {
       throw new Error(`Session '${sessionId}' not found.`);
     }
-    const state = await session.sendAction(action, args || []);
+    await session.sendAction(action, args || []);
+    const state = session.getSnapshot(`action:${action}`);
     if (appInstance) {
       appInstance.push('state', state);
     }
@@ -117,7 +118,8 @@ export const api = {
     if (!session) {
       throw new Error(`Session '${sessionId}' not found.`);
     }
-    const state = await session.setValue(id, value);
+    session.setValue(id, value);
+    const state = session.getSnapshot(`setValue:${id}`);
     if (appInstance) {
       appInstance.push('state', state);
     }

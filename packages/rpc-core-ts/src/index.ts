@@ -3,3 +3,7 @@ export * from './transports';
 export * from './permissions';
 export * from './nativeModules';
 export * from './xml';
+export * from './storageScope';
+export * from './osModule';
+export * from './appletScript';
+export * from './appletCore';

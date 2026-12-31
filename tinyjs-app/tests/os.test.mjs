@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AppletSession } from '../src/backend/applet_session.js';
-import { OS_FUNCTIONS, OsSubscriptions, callOs, localeFields, networkType } from '../src/backend/os_service.js';
+import { TinyOsProvider, networkType } from '../src/backend/os_service.js';
+import { OS_FUNCTIONS, OsModule, localeFields } from '../src/backend/shared/osModule.js';
 import { WebWorker } from './web_worker.mjs';
 
 // OsFeatureModuleTest.kt expects the same answers from the Kotlin core.
@@ -19,6 +20,8 @@ const app = (clipboard = []) => ({
   theme: { get: async () => ({ dark: true }) },
   clipboard: { write: ({ text }) => Boolean(clipboard.push(text)) }
 });
+
+const callOs = (fake, name, args = []) => new OsModule(new TinyOsProvider(fake), () => {}).call(name, args);
 
 const withTjs = async (tjs, action) => {
   globalThis.tjs = tjs;
@@ -61,12 +64,12 @@ test('calls the subscriber first and on every change', async () => {
   let percent = 85;
   fake.system.battery = async () => (percent === null ? null : { percent, plugged: false });
   const events = [];
-  const subscriptions = new OsSubscriptions(fake, async (name, [answer]) => events.push([name, answer.level]), () => 5);
+  const subscriptions = new OsModule(new TinyOsProvider(fake, () => 5), (name, answer) => events.push([name, answer.level]));
   const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
   const done = { success: true, error: null };
 
-  assert.deepEqual(subscriptions.subscribe('battery', 'onBattery'), done);
-  assert.deepEqual(subscriptions.subscribe('battery', 'onBattery'), done); // The same one again changes nothing.
+  assert.deepEqual(await subscriptions.call('osSubscribe', ['battery', 'onBattery']), done);
+  assert.deepEqual(await subscriptions.call('osSubscribe', ['battery', 'onBattery']), done); // The same one again changes nothing.
   await wait();
   assert.deepEqual(events, [['onBattery', 85]]);
   percent = 86;
@@ -75,15 +78,15 @@ test('calls the subscriber first and on every change', async () => {
   await wait();
   assert.deepEqual(events, [['onBattery', 85], ['onBattery', 86], ['onBattery', null]]);
 
-  assert.deepEqual(subscriptions.unsubscribe('battery'), done);
+  assert.deepEqual(await subscriptions.call('osUnsubscribe', ['battery']), done);
   percent = 87;
   await wait();
   assert.equal(events.length, 3);
 
   for (const args of [[], ['battery'], ['clipboard', 'f'], ['constructor', 'f']]) {
-    assert.deepEqual(subscriptions.subscribe(...args), { success: false, error: 'osSubscribe needs battery, locale, theme or network, and the name of a function' });
+    assert.deepEqual(await subscriptions.call('osSubscribe', args), { success: false, error: 'osSubscribe needs battery, locale, theme or network, and the name of a function' });
   }
-  assert.deepEqual(subscriptions.unsubscribe(), { success: false, error: 'osUnsubscribe needs battery, locale, theme or network' });
+  assert.deepEqual(await subscriptions.call('osUnsubscribe', []), { success: false, error: 'osUnsubscribe needs battery, locale, theme or network' });
 });
 
 test('reads the locale of Windows from the registry', async () => {
@@ -127,12 +130,12 @@ test('only features that declare the module get the functions, and their JS modu
     try {
       await session.load();
       assert.deepEqual(session.values, { type: 'undefined', level: null, module: 'none' });
-      for (const name of OS_FUNCTIONS) await assert.rejects(session.handleSyncRpc(name, []), /type 'os'/);
+      for (const name of OS_FUNCTIONS) await assert.rejects(session.call(name, []), /type 'os'/);
       await session.launchFeature('with');
       await new Promise((resolve) => setTimeout(resolve, 100));
       assert.deepEqual(session.values, { type: 'function', level: 85, module: 'dark', event: 'dark' });
       await session.launchFeature('without');
-      assert.equal(session.osSubscriptions.stops.size, 0);
+      assert.equal(session.os.stops.size, 0);
     } finally {
       session.close();
       delete globalThis.Worker;

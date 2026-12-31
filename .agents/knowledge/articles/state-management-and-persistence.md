@@ -4,7 +4,7 @@ categories:
 - system-overview
 created: '2026-11-14T03:00:05.561874+00:00'
 id: state-management-and-persistence
-modified: '2026-12-26T03:20:00+00:00'
+modified: '2026-12-31T19:00:00.000000+00:00'
 tags:
 - architecture
 - storage
@@ -55,7 +55,7 @@ Access is enforced by `ScopedStateStorage`, which validates permissions (`maxSco
 * **Native and JS modules** (`maxScope = StorageScope.ModuleGlobal`, with `moduleName` set): Can access `Applet`, `Feature`, `Module`, and `ModuleGlobal`. `Module` and `ModuleGlobal` require `moduleName` in `StorageContext`.
 * **Headless pods** (`maxScope = StorageScope.Pod`): Can access only their own isolated `Pod` namespace (`pod:{appletId}/{podId}/{key}`, where `podId` resolves from `moduleName`), preventing cross-scope access into applet/feature/module storage.
 
-**An unknown scope is always an error, never a default.** A mistyped `"aplet"` must fail and name the valid scopes. If it fell back to a shared area, two applets that both store `token` would read each other's value. The TinyJS runtime (`tinyjs-app/src/backend/storage.js`) and the harness tools follow the same rule.
+**An unknown scope is always an error, never a default.** A mistyped `"aplet"` must fail and name the valid scopes. If it fell back to a shared area, two applets that both store `token` would read each other's value. The JavaScript cores (`packages/rpc-core-ts/src/storageScope.ts`) and the harness tools follow the same rule.
 
 **Names that are stored must not follow the code.** Kotlin saves the class name of a sealed type by default, so moving a class breaks data on the phone. Give such types a fixed `@SerialName`, as `AndroidAppletRef` does: pinned shortcuts and home screen widgets keep its text.
 

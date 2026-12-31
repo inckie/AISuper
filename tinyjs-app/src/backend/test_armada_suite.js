@@ -41,10 +41,10 @@ async function run() {
 
   assert(session.currentFeatureId === 'login', `Current feature is 'login' (got ${session.currentFeatureId})`);
   assert(session.currentLayout !== null, 'Login layout loaded');
-  assert(session.jsModules.has('auth'), "JS Module 'auth' loaded and cached");
-  assert(session.jsModules.has('armada_api'), "JS Module 'armada_api' loaded and cached");
+  assert(session.modules.has('auth'), "JS Module 'auth' loaded and cached");
+  assert(session.modules.has('armada_api'), "JS Module 'armada_api' loaded and cached");
 
-  const authMod = session.jsModules.get('auth');
+  const authMod = session.modules.get('auth');
   assert(authMod.exports.has('initAuth'), "'auth' exports initAuth");
   assert(authMod.exports.has('login'), "'auth' exports login");
   assert(authMod.exports.has('logout'), "'auth' exports logout");
@@ -62,8 +62,8 @@ async function run() {
   await sleep(350);
 
   assert(session.currentFeatureId === 'cabinet', `Navigated to 'cabinet' feature (got ${session.currentFeatureId})`);
-  assert(session.jsModules.has('security'), "JS Module 'security' loaded");
-  assert(session.jsModules.has('kids_tracker'), "JS Module 'kids_tracker' loaded");
+  assert(session.modules.has('security'), "JS Module 'security' loaded");
+  assert(session.modules.has('kids_tracker'), "JS Module 'kids_tracker' loaded");
 
   // 4. Verify Cabinet Authenticated State & UI bindings
   console.log('\n[TEST 4] Verifying Cabinet Data & Sub-modules...');
@@ -85,14 +85,14 @@ async function run() {
 
   // 5. Direct Module Invocations (Sync & Async)
   console.log('\n[TEST 5] Testing direct security and API module invocations...');
-  const secMod = session.jsModules.get('security');
-  const promoJson = await session.invokeModule(secMod, 'getPromoCards', []);
+  const secMod = session.modules.get('security');
+  const promoJson = await secMod.invoke('getPromoCards');
   const promo = JSON.parse(promoJson);
   assert(Array.isArray(promo) && promo.length === 3, `Promo cards returned 3 offers (got ${promo.length})`);
 
   // 6. HTTP fetch verification
   console.log('\n[TEST 6] Testing HTTP fetch module integration...');
-  const httpRes = await session.handleSyncRpc('httpGet', ['https://httpbin.org/status/200', {}]).catch(e => e.message);
+  const httpRes = await session.call('httpGet', ['https://httpbin.org/status/200', {}]).catch(e => e.message);
   console.log('- HTTP GET check (online or offline):', typeof httpRes);
 
   session.close();
