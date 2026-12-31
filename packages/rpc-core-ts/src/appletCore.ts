@@ -22,6 +22,7 @@ import type {
   LayoutRoot,
   StyleSheet,
 } from '../../applet-web-runtime/src/types';
+import type { MockRegistry } from '../../diagnostics-ts/src/mocking';
 import { PendingCalls, copyOf, messageOf, type UiState } from './appletScript';
 import { NATIVE_MODULES } from './nativeModules';
 import { OS_FUNCTIONS, OsModule, type OsProvider } from './osModule';
@@ -159,6 +160,8 @@ export abstract class AppletCore {
   lastModal = 0;
   transient = new Map<string, string>();
   os: OsModule | null = null;
+  /** Answers native calls instead of the device. Only a test sets it: scripts cannot, and TinyJS has no copy of the class. */
+  mocks: MockRegistry | null = null;
 
   constructor(permissionStore: PermissionStore, frameworks: string[]) {
     this.permissionStore = permissionStore;
@@ -412,6 +415,19 @@ export abstract class AppletCore {
     return true;
   }
 
+  /**
+   * Runs a native function after the user allowed it, or answers it from a mock rule.
+   * A runtime calls it for each function that reaches the device or the network.
+   */
+  async callDevice(type: keyof typeof NATIVE_MODULES.modules, name: string, args: unknown[], work: () => unknown): Promise<unknown> {
+    if (!this.mocks) return work();
+    const names = nativeMethod(type, name)?.parameters.map((it) => it.name) ?? [];
+    const rule = this.mocks.resolve(name, Object.fromEntries(names.slice(0, args.length).map((it, index) => [it, args[index]])));
+    if (!rule) return work();
+    if (rule.error !== undefined) throw new Error(rule.error);
+    return rule.result ?? null;
+  }
+
   // What scripts do.
 
   receive(message: any, script: ScriptWorker) {
@@ -499,7 +515,8 @@ export abstract class AppletCore {
     const provider = await this.osProvider();
     if (name === 'osSubscribe' && launch !== this.launches) return null; // Its feature has ended.
     this.os ??= new OsModule(provider, (handler, answer) => this.sendAction(handler, [answer]));
-    return this.os.call(name, args);
+    const os = this.os;
+    return this.callDevice('os', name, args, () => os.call(name, args));
   }
 
   async callStorage(name: string, [scope, rawKey, value]: any[], moduleId?: string): Promise<unknown> {

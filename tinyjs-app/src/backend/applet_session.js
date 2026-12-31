@@ -136,16 +136,20 @@ export class AppletSession extends AppletCore {
 
   async callNative(method, args) {
     if (!HTTP_FUNCTIONS.includes(method)) return super.callNative(method, args);
-    const allowed = await this.permissions.authorize(nativeMethod('http', method));
-    switch (method) {
-      // Without the permission, as without a connection, like the Kotlin core.
-      case 'httpRequestRaw':
-        return allowed ? this.http.requestRaw(args[0], args[1], args[2] ?? '', args[3] ?? {}) : JSON.stringify({ status: 0, error: PERMISSION_DENIED });
-      case 'httpGet':
-        return allowed ? this.http.get(args[0], args[1] ?? {}) : `Error: ${PERMISSION_DENIED}`;
-      case 'httpPost':
-        return allowed ? this.http.post(args[0], args[1] ?? '', args[2] ?? {}) : `Error: ${PERMISSION_DENIED}`;
+    if (!(await this.permissions.authorize(nativeMethod('http', method)))) {
+      // As without a connection, like the Kotlin core.
+      return method === 'httpRequestRaw' ? JSON.stringify({ status: 0, error: PERMISSION_DENIED }) : `Error: ${PERMISSION_DENIED}`;
     }
+    return this.callDevice('http', method, args, () => {
+      switch (method) {
+        case 'httpRequestRaw':
+          return this.http.requestRaw(args[0], args[1], args[2] ?? '', args[3] ?? {});
+        case 'httpGet':
+          return this.http.get(args[0], args[1] ?? {});
+        case 'httpPost':
+          return this.http.post(args[0], args[1] ?? '', args[2] ?? {});
+      }
+    });
   }
 
   notify(reason) {

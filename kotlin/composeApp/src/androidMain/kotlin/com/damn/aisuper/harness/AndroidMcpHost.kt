@@ -2,6 +2,7 @@ package com.damn.aisuper.harness
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
@@ -82,7 +83,8 @@ class AndroidMcpHost(
         logBuffer.clear() // logs of the previous applet are none of this one's business
         val overlay = OverlayFs(base).also { this.overlay = it }
         val applet = Applet(engineFactory = { createAppJSEngine("app-ui") }, resourceLoader = overlay)
-        server = McpServer(applet, port, logBuffer, overlay, session.entry.entryPath)
+        val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        server = McpServer(applet, port, logBuffer, overlay, session.entry.entryPath, allowMocks = isDebugBuild)
         if (enabled && base !is ZipFs) {
             runCatching { server?.start() }
                 .onFailure { Logger.e("MCP", throwable = it) { "Failed to start MCP server: ${it.message}" } }

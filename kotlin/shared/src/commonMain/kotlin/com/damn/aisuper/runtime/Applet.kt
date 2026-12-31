@@ -2,6 +2,7 @@ package com.damn.aisuper.runtime
 
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.AppletUI
+import com.damn.aisuper.modules.MockRegistry
 import com.damn.aisuper.modules.AppletModules
 import com.damn.aisuper.modules.buildFeatureModuleFactories
 import com.damn.aisuper.permissions.AppletPermissions
@@ -69,6 +70,9 @@ class Applet(
     val currentFramework = ui.currentFramework
 
     val modalHost: ModalHostState = DefaultModalHostState()
+
+    /** Answers native calls instead of the device. Only the test harness of a debug build or the desktop sets it. */
+    var mocks: MockRegistry? = null
 
     private val _currentManifest = MutableStateFlow<AppletManifest?>(null)
     val currentManifest = _currentManifest.asStateFlow()
@@ -288,7 +292,8 @@ class Applet(
                 presentationMode = presentationMode,
                 permissions = permissions,
                 declaredModules = (manifest!!.modules + manifest!!.features.values.flatMap { it.modules }).map { it.name }.toSet(),
-                appletModules = appletModules
+                appletModules = appletModules,
+                mocks = { mocks }
             )
             _currentFeature.value = feature
             feature.load()

@@ -118,6 +118,8 @@ export          class AppletCore {
   lastModal = 0;
   transient = new Map                ();
   os                  = null;
+  /** Answers native calls instead of the device. Only a test sets it: scripts cannot, and TinyJS has no copy of the class. */
+  mocks                      = null;
 
   constructor(permissionStore                 , frameworks          ) {
     this.permissionStore = permissionStore;
@@ -366,6 +368,19 @@ export          class AppletCore {
     return true;
   }
 
+  /**
+   * Runs a native function after the user allowed it, or answers it from a mock rule.
+   * A runtime calls it for each function that reaches the device or the network.
+   */
+  async callDevice(type                                     , name        , args           , work               )                   {
+    if (!this.mocks) return work();
+    const names = nativeMethod(type, name)?.parameters.map((it) => it.name) ?? [];
+    const rule = this.mocks.resolve(name, Object.fromEntries(names.slice(0, args.length).map((it, index) => [it, args[index]])));
+    if (!rule) return work();
+    if (rule.error !== undefined) throw new Error(rule.error);
+    return rule.result ?? null;
+  }
+
   // What scripts do.
 
   receive(message     , script              ) {
@@ -453,7 +468,8 @@ export          class AppletCore {
     const provider = await this.osProvider();
     if (name === 'osSubscribe' && launch !== this.launches) return null; // Its feature has ended.
     this.os ??= new OsModule(provider, (handler, answer) => this.sendAction(handler, [answer]));
-    return this.os.call(name, args);
+    const os = this.os;
+    return this.callDevice('os', name, args, () => os.call(name, args));
   }
 
   async callStorage(name        , [scope, rawKey, value]       , moduleId         )                   {

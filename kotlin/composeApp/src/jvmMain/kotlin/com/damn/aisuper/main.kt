@@ -175,7 +175,7 @@ fun main(args: Array<String>) = application {
             Logger.addSink(logBuffer)
             withContext(Dispatchers.IO) {
                 try {
-                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, DirFs(appletRoot ?: File("").absoluteFile))
+                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, DirFs(appletRoot ?: File("").absoluteFile), allowMocks = true)
                     mcpServer = server
                     server.start()
                 } catch (e: Exception) {
