@@ -33,9 +33,12 @@
 import { SyncRpcBuffer, SyncRpcHost } from './sync_rpc.js';
 import { StateStorage } from './storage.js';
 import { HttpService } from './http_service.js';
+import { OS_FUNCTIONS, callOs } from './os_service.js';
 
 export class AppletSession {
-  constructor(sessionId, manifestPath, onStateChange = null) {
+  /** @param app The app object of TinyJS, for the module `os`. */
+  constructor(sessionId, manifestPath, onStateChange = null, app = null) {
+    this.app = app;
     this.sessionId = sessionId;
     this.manifestPath = manifestPath;
     this.onStateChange = onStateChange;
@@ -64,6 +67,7 @@ export class AppletSession {
     this.valueSubscriptions = new Map(); // key -> Array<{ id, callbackName }>
     this.pendingInvocations = new Map(); // id -> { resolve, reject }
     this.activeModal = null; // { id, title, message, confirmText, cancelText, isDestructive }
+    this.nativeFunctions = []; // Functions of the native modules that the current feature declares
     this.jsModules = new Map(); // name -> { name, worker, exports: Set, pendingInvocations: Map }
   }
 
@@ -287,10 +291,13 @@ export class AppletSession {
       ...(Array.isArray(featureDef.modules) ? featureDef.modules : [])
     ];
 
+    this.nativeFunctions = allModuleDefs.some((it) => it.type === 'os') ? OS_FUNCTIONS : [];
+
     for (const modDef of allModuleDefs) {
       if (modDef.type === 'jsModule' || modDef.type === 'js') {
         try {
           const modRecord = await this.getOrCreateJsModule(modDef);
+          modRecord.worker.postMessage({ type: 'nativeFunctions', names: this.nativeFunctions });
           activeModuleProxies.push({
             name: modRecord.name,
             exports: Array.from(modRecord.exports)
@@ -347,7 +354,8 @@ export class AppletSession {
       sab,
       appletId: this.manifest.id,
       featureId,
-      moduleProxies: activeModuleProxies
+      moduleProxies: activeModuleProxies,
+      nativeFunctions: this.nativeFunctions
     });
 
     // Load and evaluate script
@@ -376,6 +384,12 @@ export class AppletSession {
       featureId: this.currentFeatureId || 'unknown',
       moduleName
     };
+
+    // Checked here too, because a script can send any method name.
+    if (OS_FUNCTIONS.includes(method)) {
+      if (!this.nativeFunctions.includes(method)) throw new Error(`${method} needs a module with the type 'os'`);
+      return callOs(this.app, method, args);
+    }
 
     switch (method) {
       case 'callModule': {

@@ -64,7 +64,7 @@ The **pure logic core** – no server wiring, and no UI, see [[law-thin-renderer
 | `engine/` | `AppJSEngine` interface, `KeightJSEngine` / `QuickJS` engines, `createAppJSEngine()` expect/actual, `JsonBridgeConversion` |
 | `layout/` | Serializable widget model: `Widget` union, `LayoutRoot`, `StyleSheet`, `StyleRule`, `StyleTokens` |
 | `modal/` | Decoupled modal system: `ModalRequest`, `ConfirmationRequest`, `ModalHostState`, `DefaultModalHostState` (see [[modal-dialog-system|Modal Dialog System]]) |
-| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `calendar` (Android), `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
+| `modules/` | `FeatureModule`, `FeatureModuleContext`, `FeatureModuleHost` (bridging to `SurfaceRegistry`), `FeatureModuleFactory`; built-ins: `http`, `audioPlayer`, `geolocation`, `os` (battery, locale, theme, network state, writing the clipboard), `calendar` (Android), `jsModule`, `mcpHttp`, and `impl/rpc/` (`FeatureModuleRpcSurface`, `RpcSurfaceFeatureModule`, `KtorHttpRpcTransport`) |
 | `storage/` | Re-exports/binds shared `StateStorage`, `ScopedStateStorage`, `PersistentStateStorage`, `CompositeStateStorage` from `packages/rpc-core` (see [[state-management-and-persistence|State Management and Persistence]]) |
 
 ### `:applet-provider`  *(Kotlin Multiplatform library)*

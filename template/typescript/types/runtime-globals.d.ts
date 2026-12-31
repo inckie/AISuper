@@ -78,6 +78,39 @@ declare function geoGetCurrent(): Promise<{
     error?: string;
 }>;
 
+// OS Module (Native). What a device does not tell: success is false, error says why, and the other fields are null.
+declare function osGetBattery(): Promise<{
+    success: boolean;
+    /** 0 to 100. */
+    level: number | null;
+    /** True while the device is connected to power. */
+    charging: boolean | null;
+    error: string | null;
+}>;
+/** Like { locale: "en-US", language: "en", region: "US" }. */
+declare function osGetLocale(): Promise<{
+    success: boolean;
+    locale: string | null;
+    language: string | null;
+    region: string | null;
+    error: string | null;
+}>;
+/** The theme of the device, not of the applet: see getCurrentTheme. */
+declare function osGetTheme(): Promise<{
+    success: boolean;
+    theme: "light" | "dark" | null;
+    error: string | null;
+}>;
+/** Connected to a network, which may still have no internet. The type is null when the device does not tell it. */
+declare function osGetNetwork(): Promise<{
+    success: boolean;
+    connected: boolean | null;
+    type: "wifi" | "cellular" | "ethernet" | "other" | "none" | null;
+    error: string | null;
+}>;
+/** Applets can write the clipboard, but not read it. */
+declare function osSetClipboard(text: string): Promise<{ success: boolean; error: string | null }>;
+
 // Calendar Module (Native, Android, read-only)
 declare function calRequestPermission(): Promise<boolean>;
 declare function calGetAccounts(): Promise<{

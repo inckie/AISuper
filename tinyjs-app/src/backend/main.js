@@ -46,7 +46,7 @@ async function loadAppletFromPath(targetPath) {
     if (appInstance) {
       appInstance.push('state', snapshot);
     }
-  });
+  }, appInstance);
 
   await session.load();
   currentSession = session;

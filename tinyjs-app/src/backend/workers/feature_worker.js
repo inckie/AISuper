@@ -48,6 +48,9 @@ globalThis.onmessage = async (e) => {
     syncClient = new SyncRpcClient(msg.sab);
     appletContext = { appletId: msg.appletId, featureId: msg.featureId };
     setupGlobals(msg.moduleProxies);
+    for (const name of msg.nativeFunctions || []) {
+      globalThis[name] = (...args) => syncClient.call(name, args);
+    }
     globalThis.postMessage({ type: 'initialized' });
     return;
   }
