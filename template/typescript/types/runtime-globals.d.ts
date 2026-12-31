@@ -110,6 +110,14 @@ declare function osGetNetwork(): Promise<{
 }>;
 /** Applets can write the clipboard, but not read it. */
 declare function osSetClipboard(text: string): Promise<{ success: boolean; error: string | null }>;
+/**
+ * Calls a function of the feature script with the current answer, and again after every change. The answer is that of
+ * osGetBattery, osGetLocale, osGetTheme or osGetNetwork. Changes can take 5 seconds to arrive, and 30 for battery and
+ * locale. The subscription ends with the feature.
+ */
+declare function osSubscribe(value: "battery" | "locale" | "theme" | "network", handlerName: string): Promise<{ success: boolean; error: string | null }>;
+/** Without a name, all functions for this value are unsubscribed. */
+declare function osUnsubscribe(value: "battery" | "locale" | "theme" | "network", handlerName?: string): Promise<{ success: boolean; error: string | null }>;
 
 // Calendar Module (Native, Android, read-only)
 declare function calRequestPermission(): Promise<boolean>;

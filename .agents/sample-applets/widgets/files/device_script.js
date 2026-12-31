@@ -1,11 +1,8 @@
 async function initialize() {
     setValue("clipboardText", "Copied from the Widgets Demo");
-    await refresh();
-}
 
-async function refresh() {
     // The module is optional in applet.json, so a runtime without it still opens this screen.
-    if (typeof osGetBattery !== "function") {
+    if (typeof osSubscribe !== "function") {
         var missing = "This runtime has no OS module";
         setValue("battery", missing);
         setValue("locale", missing);
@@ -14,23 +11,41 @@ async function refresh() {
         return;
     }
 
-    var battery = await osGetBattery();
+    // Each function gets the current value now, and every change after that.
+    await osSubscribe("battery", "onBattery");
+    await osSubscribe("locale", "onLocale");
+    await osSubscribe("theme", "onTheme");
+    await osSubscribe("network", "onNetwork");
+}
+
+function onBattery(battery) {
     setValue("battery", battery.success
         ? (battery.level === null ? "Unknown level" : battery.level + "%") + (battery.charging ? ", connected to power" : "")
         : battery.error);
+}
 
-    var locale = await osGetLocale();
+function onLocale(locale) {
     setValue("locale", locale.success
         ? locale.locale + " (language " + locale.language + ", region " + (locale.region || "not set") + ")"
         : locale.error);
+}
 
-    var theme = await osGetTheme();
+function onTheme(theme) {
     setValue("deviceTheme", theme.success ? theme.theme : theme.error);
+}
 
-    var network = await osGetNetwork();
+function onNetwork(network) {
     setValue("network", network.success
         ? (network.connected ? "Connected, type " + (network.type || "unknown") : "Not connected")
         : network.error);
+}
+
+async function refresh() {
+    if (typeof osGetBattery !== "function") return;
+    onBattery(await osGetBattery());
+    onLocale(await osGetLocale());
+    onTheme(await osGetTheme());
+    onNetwork(await osGetNetwork());
 }
 
 async function copyText() {

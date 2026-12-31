@@ -4,6 +4,7 @@ import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.storage.InMemoryStateStorage
 import com.damn.aisuper.storage.StateStorage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
@@ -16,7 +17,7 @@ import kotlin.test.assertNull
 /** tinyjs-app/tests/os.test.mjs expects the same answers from the JavaScript core. */
 class OsFeatureModuleTest {
     private class FakeOs(
-        val battery: OsBattery? = null,
+        var battery: OsBattery? = null,
         val locale: String? = null,
         val dark: Boolean? = null,
         val network: OsNetwork? = null,
@@ -43,11 +44,17 @@ class OsFeatureModuleTest {
         }
         override fun updateValue(id: String, value: JsonElement) = Unit
         override fun readValue(id: String): JsonElement? = null
-        override suspend fun call(functionName: String, args: List<JsonElement>): JsonElement =
-            byName.getValue(functionName)(args)
+        override suspend fun call(functionName: String, args: List<JsonElement>): JsonElement {
+            byName[functionName]?.let { return it(args) }
+            events.send("$functionName ${args.single()}")
+            return JsonNull
+        }
+
+        /** Calls to functions of the feature script. */
+        val events = Channel<String>(Channel.UNLIMITED)
     }
 
-    private suspend fun TestScope.attach(os: OsPlatform) = Functions(this).also { OsFeatureModule(os).attach(it) }
+    private suspend fun TestScope.attach(os: OsPlatform) = Functions(backgroundScope).also { OsFeatureModule(os).attach(it) }
 
     @Test
     fun answersWithWhatThePlatformTells() = runTest {
@@ -73,6 +80,36 @@ class OsFeatureModuleTest {
         for (args in listOf(emptyList(), listOf(JsonNull), listOf(JsonPrimitive(5)))) {
             assertEquals("""{"success":false,"error":"osSetClipboard needs a string"}""", functions.call("osSetClipboard", args).toString())
         }
+    }
+
+    @Test
+    fun callsTheSubscriberFirstAndOnEveryChange() = runTest {
+        val os = FakeOs(OsBattery(85, false))
+        val functions = attach(os)
+        val battery = listOf(JsonPrimitive("battery"), JsonPrimitive("onBattery"))
+        val done = """{"success":true,"error":null}"""
+
+        assertEquals(done, functions.call("osSubscribe", battery).toString())
+        assertEquals(done, functions.call("osSubscribe", battery).toString()) // The same one again changes nothing.
+        assertEquals("""onBattery {"success":true,"level":85,"charging":false,"error":null}""", functions.events.receive())
+        os.battery = OsBattery(86, true)
+        assertEquals("""onBattery {"success":true,"level":86,"charging":true,"error":null}""", functions.events.receive())
+        assertEquals(done, functions.call("osUnsubscribe", battery.take(1)).toString())
+        os.battery = OsBattery(87, true)
+
+        // By the second change of this one, a battery subscription would have reported 87.
+        functions.call("osSubscribe", listOf(JsonPrimitive("battery"), JsonPrimitive("other")))
+        assertEquals("""other {"success":true,"level":87,"charging":true,"error":null}""", functions.events.receive())
+        os.battery = null
+        assertEquals("""other {"success":false,"level":null,"charging":null,"error":"Battery is not available on this device"}""", functions.events.receive())
+
+        for (args in listOf(emptyList(), battery.take(1), listOf(JsonPrimitive("clipboard"), JsonPrimitive("f")))) {
+            assertEquals(
+                """{"success":false,"error":"osSubscribe needs battery, locale, theme or network, and the name of a function"}""",
+                functions.call("osSubscribe", args).toString()
+            )
+        }
+        assertEquals("""{"success":false,"error":"osUnsubscribe needs battery, locale, theme or network"}""", functions.call("osUnsubscribe").toString())
     }
 
     @Test

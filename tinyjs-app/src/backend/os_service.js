@@ -9,9 +9,10 @@
  * The functions of the module `os`. Applets get them only when the manifest lists a module with this type.
  * The answers have the same fields as those of `OsFeatureModule.kt`, see [[law-core-contracts]].
  * The clipboard can be written, but not read.
+ * Subscriptions ask every few seconds and call the function of the feature script when the answer differs.
  */
 
-export const OS_FUNCTIONS = ['osGetBattery', 'osGetLocale', 'osGetTheme', 'osGetNetwork', 'osSetClipboard'];
+export const OS_FUNCTIONS = ['osGetBattery', 'osGetLocale', 'osGetTheme', 'osGetNetwork', 'osSetClipboard', 'osSubscribe', 'osUnsubscribe'];
 
 /** Null for a locale without a language, such as C or POSIX. */
 export function localeFields(raw) {
@@ -75,6 +76,65 @@ const readers = {
   osGetNetwork: ['Network state', ['connected', 'type'], network],
   osSetClipboard: ['Clipboard', [], async (app, text) => (app.clipboard.write({ text }) ? {} : null)]
 };
+
+const getters = { battery: 'osGetBattery', locale: 'osGetLocale', theme: 'osGetTheme', network: 'osGetNetwork' };
+
+/** The subscriptions of the current feature. */
+export class OsSubscriptions {
+  /**
+   * @param call Calls a function of the feature script: (name, args) => Promise
+   * @param interval Milliseconds between two reads of a value. Reading the locale starts a program on Windows.
+   */
+  constructor(app, call, interval = (value) => (value === 'theme' || value === 'network' ? 5000 : 30000)) {
+    Object.assign(this, { app, call, interval, stops: new Map() }); // value and function -> stop
+  }
+
+  subscribe(value, handler) {
+    if (!Object.hasOwn(getters, value) || typeof handler !== 'string' || !handler) {
+      return { success: false, error: 'osSubscribe needs battery, locale, theme or network, and the name of a function' };
+    }
+    const key = `${value} ${handler}`;
+    if (!this.stops.has(key)) {
+      let timer = null;
+      let stopped = false;
+      let last = null;
+      const read = async () => {
+        const answer = await callOs(this.app, getters[value]);
+        if (stopped) return;
+        const text = JSON.stringify(answer);
+        if (text !== last) {
+          last = text;
+          await Promise.resolve(this.call(handler, [answer])).catch((err) => console.error(`[OsModule] ${handler} failed:`, err));
+        }
+        if (!stopped) timer = setTimeout(read, this.interval(value));
+      };
+      this.stops.set(key, () => {
+        stopped = true;
+        clearTimeout(timer);
+      });
+      timer = setTimeout(read, 0);
+    }
+    return { success: true, error: null };
+  }
+
+  unsubscribe(value, handler) {
+    if (!Object.hasOwn(getters, value)) {
+      return { success: false, error: 'osUnsubscribe needs battery, locale, theme or network' };
+    }
+    for (const [key, stop] of this.stops) {
+      if (typeof handler === 'string' ? key === `${value} ${handler}` : key.startsWith(`${value} `)) {
+        stop();
+        this.stops.delete(key);
+      }
+    }
+    return { success: true, error: null };
+  }
+
+  clear() {
+    for (const stop of this.stops.values()) stop();
+    this.stops.clear();
+  }
+}
 
 /** @param app The app object of TinyJS, or null in tests without a window. */
 export async function callOs(app, name, args = []) {
