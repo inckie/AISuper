@@ -1,5 +1,5 @@
 {
-  "about": "What an applet observes, the same in every core: CoreCasesTest.kt, tinyjs-app/tests/core-cases.test.mjs and FluentOS run these. A step calls an action, changes a value as a widget does, answers the dialogs by their messages in the order they appear, or waits for values.",
+  "about": "What an applet observes, the same in every core: CoreCasesTest.kt, tinyjs-app/tests/core-cases.test.mjs and FluentOS run these. A step calls an action, changes a value as a widget does, answers the dialogs by their messages in the order they appear, or waits for values or for a layout, by the text of its Text widget.",
   "cases": [
     {
       "name": "a subscriber gets the key and the value, after the script that set it",
@@ -49,6 +49,71 @@
         { "values": { "first": "saved", "here": "mine" } },
         { "action": "launch:second" },
         { "values": { "module": null, "global": "mine" } }
+      ]
+    },
+    {
+      "name": "a feature starts with empty values and new modules",
+      "features": {
+        "main": { "script": "count.js", "modules": [{ "type": "jsModule", "name": "counter", "script": "counter.js" }] },
+        "second": { "script": "second.js", "modules": [{ "type": "jsModule", "name": "counter", "script": "counter.js" }] }
+      },
+      "files": {
+        "counter.js": ["registerExports('counter', ['next']);", "var count = 0;", "function next() { count = count + 1; return count; }"],
+        "count.js": [
+          "async function initialize() { await counter_next(); setValue('count', await counter_next()); setValue('before', getValue('draft')); setValue('draft', 'mine'); }",
+          "function look() { setValue('now', getValue('draft')); }"
+        ],
+        "second.js": ["async function initialize() { setValue('second count', await counter_next()); setValue('second before', getValue('draft')); }"]
+      },
+      "steps": [
+        { "values": { "count": 2, "before": "", "draft": "mine" } },
+        { "action": "look" },
+        { "values": { "now": "mine" } },
+        { "action": "launch:second" },
+        { "values": { "second count": 1, "second before": "" } }
+      ]
+    },
+    {
+      "name": "a feature that does not exist changes nothing",
+      "features": { "main": { "script": "main.js", "layout": "one.json" } },
+      "files": {
+        "main.js": ["async function leave() { setValue('draft', 'mine'); await launchFeature('missing'); setValue('after', getValue('draft')); }"],
+        "one.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"One\" } }"]
+      },
+      "steps": [
+        { "action": "leave" },
+        { "values": { "after": "mine" } },
+        { "action": "launch:missing" },
+        { "values": { "draft": "mine" } },
+        { "layout": "One" }
+      ]
+    },
+    {
+      "name": "a feature shows its first layout, setLayout takes a name or a path, and an unknown one changes nothing",
+      "features": {
+        "main": { "script": "main.js", "layouts": { "start": "one.json", "dashboard": "two.json" } },
+        "both": { "script": "main.js", "layout": "two.json", "layouts": { "other": "one.json" } },
+        "none": { "script": "main.js" }
+      },
+      "files": {
+        "main.js": ["function initialize() { setValue('ready', true); }", "async function show(name) { await setLayout(name); setValue('shown', name); }"],
+        "one.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"One\" } }"],
+        "two.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"Two\" } }"]
+      },
+      "steps": [
+        { "layout": "One" },
+        { "action": "show", "args": ["dashboard"] },
+        { "layout": "Two" },
+        { "action": "show", "args": ["one.json"] },
+        { "layout": "One" },
+        { "action": "show", "args": ["other"] },
+        { "values": { "shown": "other" } },
+        { "layout": "One" },
+        { "action": "launch:both" },
+        { "layout": "Two" },
+        { "action": "launch:none" },
+        { "layout": null },
+        { "values": { "ready": true } }
       ]
     },
     {

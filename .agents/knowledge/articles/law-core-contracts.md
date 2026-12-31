@@ -20,6 +20,21 @@ type: leaf
 
 **Scope.** The Kotlin core in `:shared` and the JavaScript core in [[tinyjs-runtime|TinyJS]]. FluentOS has another JavaScript core that runs in the browser, which has known limits because of its environment.
 
-**Known limits.** Not collected yet. Until then, a difference counts as accepted only after a person has confirmed it.
+**Contract for applets.** Three rules make the cores interchangeable:
 
-**Check.** Rule: review. Shared test cases for the cores are planned as AIS-43.
+- Applets use `await` for every call that is declared with a `Promise`, and for every module function. A core may answer with the value itself or with a Promise.
+- The modules of a feature end with it. Modules of the applet itself live as long as the applet.
+- Each feature starts with empty values. A feature that does not exist changes nothing.
+
+**Known limits.** A person has accepted these. Any other difference is a defect.
+
+| Runtime | Limit |
+| :--- | :--- |
+| Kotlin, FluentOS | Modules of the applet itself (`modules` at the top of `applet.json`) are not loaded yet. Only TinyJS has them. |
+| TinyJS | The native modules are `http` and `os`. Geolocation, audio, calendar and the others are missing. |
+| FluentOS | `setLayout` finds only layouts that the manifest names, because the applet is loaded before it starts. |
+| FluentOS | `launchFeature("menu")` opens the entry feature when the applet has no feature `menu`. |
+| FluentOS in a browser without the phone | Requests follow the rules of the browser, such as CORS. |
+| All | The frameworks differ: `Rikka` and `Material3` in Kotlin and TinyJS, only `FluentOS` in FluentOS. |
+
+**Check.** Gate, in part: `core-cases.json` in `packages/rpc-core-ts/tests` holds applets that every core runs, in `CoreCasesTest.kt`, `core-cases.test.mjs` and `coreCases.test.ts` of FluentOS. Add a case when a difference is found. The rest is review.

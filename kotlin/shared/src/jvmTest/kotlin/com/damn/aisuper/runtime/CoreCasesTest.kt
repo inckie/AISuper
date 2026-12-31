@@ -1,6 +1,7 @@
 package com.damn.aisuper.runtime
 
 import com.damn.aisuper.engine.createAppJSEngine
+import com.damn.aisuper.layout.TextWidget
 import com.damn.aisuper.modal.ConfirmationRequest
 import com.damn.aisuper.permissions.MemoryPermissionStore
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -56,6 +58,12 @@ class CoreCasesTest {
                             val answer = assertNotNull(left.remove(dialog?.message), "Dialog '${dialog?.message}' in $where")
                             dialog!!.onResult(answer.jsonPrimitive.boolean)
                         }
+                    }
+                    "layout" in step -> {
+                        val expected = step["layout"]!!.jsonPrimitive.contentOrNull
+                        fun seen() = (applet.currentFeature.value!!.layoutRoot.value?.layout as TextWidget?)?.text
+                        withTimeoutOrNull(10_000) { while (seen() != expected) delay(10) }
+                        assertEquals(expected, seen(), where)
                     }
                     else -> {
                         val expected = step["values"]!!.jsonObject

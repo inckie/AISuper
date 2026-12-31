@@ -32,6 +32,7 @@ This note captures the repeatable workflow for adding or debugging JS modules in
   - export `get_current_weather` from module `weather`
   - feature calls `weather_get_current_weather(lat, lon, "auto")`
   - ❌ wrong: `weather.get_current_weather(...)` → `ReferenceError: weather is not defined`
+- Always `await` the call, also when the function in the module is not `async`. See the `await` rule in [[applet-developer-skill]].
 
 ## 2) Files to touch when creating a new JS module
 
@@ -126,8 +127,9 @@ for (let i = 0; i < arr.length; i++) {
 
 - **Feature-level** `jsModule` entries in `applet.json` are **owned by the Feature**.
   - Created when the feature loads, destroyed when the feature is closed/navigated away from.
-- **Applet-level** `jsModules` (top-level key in `applet.json`) are reserved for future applet-lifetime modules.
-  - Currently left empty intentionally.
+  - Their variables are gone then. What must stay goes into storage.
+- **Applet-level** modules (`modules` at the top of `applet.json`) live as long as the applet, for something like an audio player that keeps playing.
+  - Only TinyJS loads them so far. Do not use them in an applet for every runtime, see [[law-core-contracts]].
 
 ## 6) API parity rule
 

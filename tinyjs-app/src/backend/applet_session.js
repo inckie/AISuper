@@ -10,7 +10,7 @@
  * - Manifest loading and validation (`applet.json`).
  * - Layout parsing and theme stylesheet management (`stylesById`).
  * - Isolate management: Spawns sandboxed `Worker` threads for features (`feature_worker.js`)
- *   and long-lived applet-scoped JS modules (`module_worker.js`).
+ *   and for JS modules (`module_worker.js`).
  * - SharedArrayBuffer Synchronous RPC Host (`SyncRpcHost`).
  * - Native Modal Dialog lifecycle (`confirm`, `activeModal`).
  * - State snapshots emitted to the WebView UI (`getSnapshot()`).
@@ -24,9 +24,10 @@
  *    - Resolves all pending invocations on the old feature worker before graceful termination.
  *    - Creates an isolate worker with a fresh 512 KB `SharedArrayBuffer`.
  *    - Instantiates module proxies (`${moduleName}_${fnName}`) bridging cross-isolate calls.
- * 3. **JS Module Caching (`getOrCreateJsModule(moduleDef)`)**:
- *    - Modules are instantiated once per applet and retained across feature changes.
- *    - Preserves module-level heap state (e.g. `currentUser`, auth tokens).
+ *    - Starts with empty values.
+ * 3. **JS Module Lifetime (`getOrCreateJsModule(moduleDef, appletLevel)`)**:
+ *    - The modules of a feature end with it.
+ *    - Those in `modules` of the manifest itself live as long as the applet, and keep their variables.
  *
  * It is the JavaScript core of [[law-core-contracts]], and holds the dialogs of [[law-explicit-dialogs]].
  */
@@ -169,7 +170,7 @@ export class AppletSession {
     }
   }
 
-  async getOrCreateJsModule(moduleDef) {
+  async getOrCreateJsModule(moduleDef, appletLevel) {
     const name = moduleDef.name;
     if (this.jsModules.has(name)) {
       return this.jsModules.get(name);
@@ -186,6 +187,8 @@ export class AppletSession {
     const modRecord = {
       name,
       worker,
+      appletLevel,
+      closed: false,
       exports: new Map(),
       pendingInvocations: new Map()
     };
@@ -237,9 +240,9 @@ export class AppletSession {
         try {
           const result = this.handleSyncRpc(method, args, name);
           Promise.resolve(result).then(res => {
-            worker.postMessage({ type: 'host_rpc_result', id, result: res !== undefined ? res : null });
+            if (!modRecord.closed) worker.postMessage({ type: 'host_rpc_result', id, result: res !== undefined ? res : null });
           }).catch(err => {
-            worker.postMessage({ type: 'host_rpc_error', id, error: err.message });
+            if (!modRecord.closed) worker.postMessage({ type: 'host_rpc_error', id, error: err.message });
           });
         } catch (err) {
           worker.postMessage({ type: 'host_rpc_error', id, error: err.message });
@@ -266,6 +269,15 @@ export class AppletSession {
 
     this.jsModules.set(name, modRecord);
     return modRecord;
+  }
+
+  closeModule(mod) {
+    mod.closed = true;
+    try {
+      mod.worker.terminate();
+    } catch (_) {}
+    for (const { resolve } of mod.pendingInvocations.values()) resolve(null);
+    this.jsModules.delete(mod.name);
   }
 
   async invokeModule(mod, name, args = []) {
@@ -306,7 +318,10 @@ export class AppletSession {
       this.pendingInvocations.clear();
     }
 
+    for (const mod of [...this.jsModules.values()]) if (!mod.appletLevel) this.closeModule(mod);
+
     this.currentFeatureId = featureId;
+    this.values = {};
     this.valueSubscriptions.clear();
     this.closeModals();
 
@@ -328,8 +343,9 @@ export class AppletSession {
 
     // Attach modules declared for this feature
     const activeModuleProxies = [];
+    const appletModuleDefs = Array.isArray(this.manifest?.modules) ? this.manifest.modules : [];
     const allModuleDefs = [
-      ...(Array.isArray(this.manifest?.modules) ? this.manifest.modules : []),
+      ...appletModuleDefs,
       ...(Array.isArray(featureDef.modules) ? featureDef.modules : [])
     ];
 
@@ -342,7 +358,7 @@ export class AppletSession {
     for (const modDef of allModuleDefs) {
       if (modDef.type === 'jsModule' || modDef.type === 'js') {
         try {
-          const modRecord = await this.getOrCreateJsModule(modDef);
+          const modRecord = await this.getOrCreateJsModule(modDef, appletModuleDefs.includes(modDef));
           modRecord.worker.postMessage({ type: 'nativeFunctions', names: this.nativeFunctions });
           activeModuleProxies.push({
             name: modRecord.name,
@@ -707,12 +723,7 @@ export class AppletSession {
       } catch (_) {}
       this.activeWorker = null;
     }
-    for (const mod of this.jsModules.values()) {
-      try {
-        mod.worker.terminate();
-      } catch (_) {}
-    }
-    this.jsModules.clear();
+    for (const mod of [...this.jsModules.values()]) this.closeModule(mod);
     this.closeModals();
     this.pendingInvocations.clear();
     this.valueSubscriptions.clear();

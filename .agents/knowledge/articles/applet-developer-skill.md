@@ -59,6 +59,23 @@ As an applet developer, you should rely entirely on these defined interfaces rat
 - **JS Module Creation**: See [[js-modules-creation-skill|JS Modules Creation Skill]] for critical guidelines on engine quirks (e.g., avoiding `switch` statements) and writing safe TS/JS modules.
 - **Interactive Execution**: See [[ai-harness-skill|AI Harness Skill]] for using the MCP to interactively test, debug, and reload applets.
 
+### Always `await`
+
+Put `await` before every call that `runtime-globals.d.ts` declares with a `Promise`, and before every module function (`<moduleId>_<function>`). The function around it is then `async`:
+
+```javascript
+async function refresh() {
+    var saved = await storageGet("feature", "city");
+    setValue("weather", await weather_get_current_weather(saved));
+}
+```
+
+Some runtimes answer such a call with the value itself, others with a Promise. With `await`, both give the value. Without it, an applet that works in one runtime shows `[object Promise]` or fails in another.
+
+### Each Feature Starts Fresh
+
+When the feature changes, its modules end and the next feature starts with empty values. Pass data on with `storagePut("applet", key, value)`, or `persistentStoragePut` if it must survive a restart.
+
 ## 4. Working with TypeScript Modules (`jsModule`)
 
 While simple scripts can be written in vanilla JavaScript (e.g. `files/main_script.js`), more complex business logic should be broken out into typed TypeScript modules. 

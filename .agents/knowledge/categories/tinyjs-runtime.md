@@ -28,7 +28,7 @@ The **TinyJS Pure JavaScript Runtime** is a self-contained, high-performance des
 ### Key Architectural Tenets:
 - **Zero JVM / Node.js Dependency**: The entire runtime compiles to a standalone, portable Windows executable (~6.2 MB) at `tinyjs-app/dist/aisuper.exe`.
 - **Strict JavaScript VM Isolation**: Applet features and JS business modules execute in dedicated Web Worker threads (QuickJS isolates) with no shared heap.
-- **Synchronous Blocking RPC Bridge**: Preserves backward compatibility with legacy synchronous applet APIs (`getValue`, `setValue`, `storageGet`, module proxy methods) using `SharedArrayBuffer` and `Atomics.wait/notify` without burning CPU.
+- **Synchronous Blocking RPC Bridge**: Answers applet functions (`getValue`, `storageGet`, module proxy methods) without a Promise. Applets still use `await`, see [[law-core-contracts]]. It uses `SharedArrayBuffer` and `Atomics.wait/notify`, without burning CPU.
 - **Parity with Kotlin Multiplatform Runtime**: Features full parity with AISuper Kotlin KMP implementation, including centralized cookie jar networking (`install(HttpCookies)`), non-cancellable modal confirmation dialogs, scoped state storage, and dynamic multi-layout rendering.
 
 ---
@@ -61,11 +61,12 @@ AISuper applets separate UI presentation (Features) from reusable business logic
 ### 3.1. Feature Worker Isolates
 - When a feature is launched (`session.launchFeature(featureId)`), an isolate worker (`feature_worker.js`) is spawned.
 - The feature's initial script is evaluated into `globalThis` (with `"use strict";` stripped to prevent local lexical scoping of indirect eval).
+- Each feature starts with empty values.
 - When transitioning features (`launchFeature('cabinet')`), all pending promises on the old worker are resolved before the worker is gracefully terminated, preventing UI hangs.
 
-### 3.2. Applet-Scoped JS Module Isolates
-- Declared in `applet.json` under `manifest.modules` or `feature.modules` (`type: "jsModule"`).
-- Spawned once per applet and **retained across feature transitions**. Module heaps and variables (e.g. `currentUser`) persist in memory throughout the user session.
+### 3.2. JS Module Isolates
+- Modules in `feature.modules` (`type: "jsModule"`) end with their feature, as in every core. What must outlive it goes into storage.
+- Modules in `modules` of the manifest itself live **as long as the applet**, and keep their variables when the feature changes. Only TinyJS loads these so far, see the known limits in [[law-core-contracts]].
 - Modules export callable methods using `registerExports(moduleName, [functions...])`, with names or descriptions. The host session checks [[applet-permissions]] before it runs a protected one.
 - The host session creates dynamic `${moduleName}_${functionName}` proxy functions in the active feature isolate, bridging calls synchronously across isolates.
 
