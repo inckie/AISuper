@@ -27,6 +27,16 @@ export function requiredPermission(method                 )                {
   return sensitivity === 'normal' ? null : `${method.qualifiedName.split('.')[0]}.${sensitivity}`;
 }
 
+/** Of a function that does not say what it takes. */
+const ANY_ARGS                    = [{ name: 'args', type: 'array', description: 'Positional arguments array', required: false, position: 0 }];
+
+/** The arguments by name; those of a function that does not name them are in `args`. */
+export function namedArgs({ parameters }                  , args           )                          {
+  if (parameters === ANY_ARGS) return { args };
+  const names = [...parameters].sort((a, b) => a.position - b.position).map((it) => it.name);
+  return Object.fromEntries(names.slice(0, args.length).map((name, index) => [name, args[index]]));
+}
+
 /** Reads the list that a JS module gives to `registerExports`: names, or objects that also describe the function. */
 export function describeExports(moduleName        , exported         )                     {
   const methods = new Map                          ();
@@ -38,7 +48,7 @@ export function describeExports(moduleName        , exported         )          
       ? spec.parameters
           .filter((param     ) => param && typeof param.name === 'string')
           .map((param     , position        ) => ({ description: '', required: true, position, ...param, type: param.type || 'string' }))
-      : [{ name: 'args', type: 'array', description: 'Positional arguments array', required: false, position: 0 }];
+      : ANY_ARGS;
     const sensitivity = sensitivityOf(spec);
     methods.set(name, {
       name,

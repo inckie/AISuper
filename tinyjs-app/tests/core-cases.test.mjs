@@ -15,7 +15,7 @@ const until = async (check) => {
 
 for (const { name, modules, features, files, mocks, steps } of cases) {
   test(name, async () => {
-    const texts = { 'applet.json': JSON.stringify({ id: 'core', entryFeature: 'main', modules, features }) };
+    const texts = { 'applet.json': JSON.stringify({ id: 'core', name: 'Core', entryFeature: 'main', modules, features }) };
     for (const [file, lines] of Object.entries(files)) texts[file] = lines.join('\n');
     globalThis.Worker = WebWorker;
     globalThis.tjs = { readFile: async (path) => new TextEncoder().encode(texts[path.replace(/^\.\//, '')]) };

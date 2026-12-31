@@ -7,6 +7,7 @@ import {
   PERMISSION_DENIED,
   describeExports,
   describeModule,
+  namedArgs,
 
 } from './permissions.js';
 
@@ -118,7 +119,7 @@ export          class AppletCore {
   lastModal = 0;
   transient = new Map                ();
   os                  = null;
-  /** Answers native calls instead of the device. Only a test sets it: scripts cannot, and TinyJS has no copy of the class. */
+  /** Answers calls of the scripts instead of the real function. Only a test or a development build sets it, never a script. */
   mocks                      = null;
 
   constructor(permissionStore                 , frameworks          ) {
@@ -369,16 +370,20 @@ export          class AppletCore {
   }
 
   /**
-   * Runs a native function after the user allowed it, or answers it from a mock rule.
-   * A runtime calls it for each function that reaches the device or the network.
+   * Runs a function that scripts call, or answers it from a mock rule. Comes after the permission question,
+   * which no rule answers.
    */
-  async callDevice(type                                     , name        , args           , work               )                   {
-    if (!this.mocks) return work();
-    const names = nativeMethod(type, name)?.parameters.map((it) => it.name) ?? [];
-    const rule = this.mocks.resolve(name, Object.fromEntries(names.slice(0, args.length).map((it, index) => [it, args[index]])));
+  async mocked(target        , args                         , work               )                   {
+    const rule = this.mocks?.resolve(target, args);
     if (!rule) return work();
     if (rule.error !== undefined) throw new Error(rule.error);
     return rule.result ?? null;
+  }
+
+  /** `mocked` for a native function. A runtime calls it for each one that reaches the device or the network. */
+  async callDevice(type                                     , name        , args           , work               )                   {
+    const method = nativeMethod(type, name);
+    return this.mocked(name, method ? namedArgs(method, args) : {}, work);
   }
 
   // What scripts do.
@@ -398,14 +403,19 @@ export          class AppletCore {
   /** @param moduleId The module that calls; left out for the feature script. */
   async call(method        , args       , moduleId         )                   {
     if (OS_FUNCTIONS.includes(method)) return this.callOs(method, args);
-    if (STORAGE_FUNCTION.test(method)) return this.callStorage(method, args, moduleId);
+    if (STORAGE_FUNCTION.test(method)) {
+      const [scope, key, value] = args;
+      return this.mocked(method, { scope, key, value }, () => this.callStorage(method, args, moduleId));
+    }
     switch (method) {
       case 'getValue':
         return has(this.values, args[0]) ? this.values[args[0]] : '';
       case 'callModule':
         return this.callModule(args[0], args[1], args[2]);
-      case 'confirm':
-        return (await this.openModal(confirmView(args))) === true;
+      case 'confirm': {
+        const view = confirmView(args);
+        return (await this.mocked(method, view, () => this.openModal(view))) === true;
+      }
       case 'launchFeature':
         // Later, because it ends the worker that waits for this answer.
         setTimeout(() => void this.launchFeature(String(args[0])), 0);
@@ -457,7 +467,8 @@ export          class AppletCore {
     const module = this.modules.get(name);
     const method = module?.exports.get(functionName);
     if (!module || !method) throw new Error(`Module '${name}' has no exported function '${functionName}'`);
-    return (await this.permissions.authorize(method)) ? module.invoke(functionName, args) : DENIED;
+    if (!(await this.permissions.authorize(method))) return DENIED;
+    return this.mocked(method.qualifiedName, namedArgs(method, args), () => module.invoke(functionName, args));
   }
 
   /** Checked here too, because a script can send any name. */

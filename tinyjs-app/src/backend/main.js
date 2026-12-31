@@ -29,6 +29,12 @@ let appInstance = null;
 let currentSession = null;
 const sessions = new Map();
 
+/** Mock rules while developing. A built app does not have the file, because only `src/backend` is packed. */
+const devMocks = import('../../dev/mocks.js').then(async ({ mocks, watchRules }) => {
+  await watchRules();
+  return mocks;
+}).catch(() => null);
+
 async function loadAppletFromPath(targetPath) {
   console.log(`[Backend] Loading applet from path: ${targetPath}`);
   const manifestPath = await resolveAppletManifest(targetPath);
@@ -49,6 +55,8 @@ async function loadAppletFromPath(targetPath) {
       appInstance.push('state', snapshot);
     }
   }, appInstance);
+
+  session.mocks = await devMocks;
 
   // Before load(): the applet can ask for a permission while it starts, and the answer needs the session.
   currentSession = session;

@@ -5,7 +5,7 @@
  * @wk-tags typescript, mocks, decorators, testing
  * @wk-categories ai-harness-skill
  *
- * `AppletCore` answers native calls from these rules when a test gives it a registry, and `@mock` does the same for a
+ * `AppletCore` answers calls of the scripts from these rules when a test or a development build gives it a registry, and `@mock` does the same for a
  * method of any class. `MockRegistry.kt` has the same rules for the Kotlin core, and `mock-cases.json` in
  * packages/rpc-core-ts is checked against both.
  *
@@ -15,7 +15,7 @@
 export interface MockRule {
   /** Made up when it is left out. A new rule replaces the one with the same id. */
   id?: string;
-  /** What to answer: the name of a native function, such as `httpGet`, or the target of `@mock`. */
+  /** What to answer: a native function such as `httpGet`, `<module>.<function>` of a JS module, or the target of `@mock`. */
   target: string;
   /** The arguments by name. Those that the rule leaves out can be anything. */
   match?: Record<string, unknown>;
