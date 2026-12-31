@@ -46,6 +46,10 @@ If you are an AI agent running in a remote or restricted environment where the u
 2. The AISuper MCP server exposes safe, isolated file manipulation tools (`file_list`, `file_read`, `file_write`, `file_delete`) scoped strictly to the applet root folder (see [[src:internals/mcp-tools]]).
 3. You can use these tools to build the applet and issue the `applet_reload` command to see your changes instantly.
 
+### Paths
+
+Every path in `applet.json`, `setLayout` and the other functions is relative to the applet folder, and a leading `/` stands for that folder too. An applet cannot load files outside it: a path such as `../shared/main.js` or `C:/main.js` fails. Copy shared files into each applet.
+
 ## 3. Key References & Type Definitions
 
 As an applet developer, you should rely entirely on these defined interfaces rather than inventing properties:

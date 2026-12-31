@@ -71,7 +71,7 @@ A permission of a JS module gets the name of the module in front, so an applet c
 
 `packages/rpc-core-ts/tests/permission-cases.json` holds the rules as cases. Both implementations are checked against it, see [[law-core-contracts]].
 
-The headless server has `GET /permissions`, and `POST /permissions` with `{ appletId, permission, grant }`. It has no authentication, so whoever reaches it can change choices, just as they can answer dialogs.
+The headless server has `GET /permissions`, and `POST /permissions` with `{ appletId, permission, grant }`. It has no authentication, so whoever reaches it can change choices, just as they can answer dialogs. That includes applets and websites on the same computer. The fix is planned in `.agents/plans/items/AIS-48.md`.
 
 ## 4. Limits
 

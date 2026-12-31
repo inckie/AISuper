@@ -49,12 +49,15 @@ import com.damn.aisuper.modal.ModalHostState
  */
 class Applet(
     private val engineFactory: () -> AppJSEngine,
-    private val resourceLoader: AppletResourceLoader,
+    resourceLoader: AppletResourceLoader,
     private val presentationMode: FeaturePresentationMode = FeaturePresentationMode.APP,
     private val permissionStore: PermissionStore = SavedPermissions,
     /** False for a host without a permission screen: a refusal then ends with the run. */
     private val keepDenials: Boolean = true
 ) {
+    /** Every host reads applet files through this, so it keeps the applet inside its folder. */
+    private val resourceLoader = AppletResourceLoader { resourceLoader.readBytes(pathInsideApplet(it)) }
+
     private val _currentFeature = MutableStateFlow<Feature?>(null)
     val currentFeature = _currentFeature.asStateFlow()
 
