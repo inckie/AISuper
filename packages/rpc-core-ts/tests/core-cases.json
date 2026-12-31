@@ -350,6 +350,24 @@
         { "action": "parse", "args": ["no name", "<a>< ></a>"] },
         { "values": { "no text": null, "no root": null, "open tag": null, "wrong close": null, "extra close": null, "cut tag": null, "cut comment": null, "cut CDATA": null, "no quotes": null, "no attribute value": null, "no name": null } }
       ]
+    },
+    {
+      "name": "an applet cannot read files outside its folder",
+      "features": { "main": { "script": "main.js", "layout": "one.json" } },
+      "files": {
+        "main.js": ["async function show(name) { await setLayout(name); setValue('shown', name); }"],
+        "one.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"One\" } }"],
+        "../outside.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"Outside\" } }"],
+        "C:/outside.json": ["{ \"layout\": { \"type\": \"Text\", \"text\": \"Outside\" } }"]
+      },
+      "steps": [
+        { "action": "show", "args": ["../outside.json"] },
+        { "values": { "shown": "../outside.json" } },
+        { "layout": "One" },
+        { "action": "show", "args": ["C:/outside.json"] },
+        { "values": { "shown": "C:/outside.json" } },
+        { "layout": "One" }
+      ]
     }
   ]
 }

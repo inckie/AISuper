@@ -57,6 +57,7 @@ fun main(args: Array<String>) {
         idFactory = { UUID.randomUUID().toString() }
     )
 
+    // TODO(AIS-48): requires no token, so applets, websites and the network can answer dialogs and change permissions.
     embeddedServer(Netty, port = 8080, host = "0.0.0.0") { appletApi(manager, defaultEntryPath) }.start(wait = true)
 }
 

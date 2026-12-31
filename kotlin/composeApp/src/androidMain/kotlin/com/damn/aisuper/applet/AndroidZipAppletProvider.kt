@@ -36,7 +36,7 @@ class AndroidLocalDirectoryAppletProvider(
             val cleanPath = path.removePrefix("/").replace('\\', '/')
             val target = File(rootDir, cleanPath).canonicalFile
             val rootCanonical = rootDir.canonicalFile
-            if (!target.path.startsWith(rootCanonical.path)) {
+            if (!target.startsWith(rootCanonical)) {
                 throw SecurityException("Path escapes applet root: $path")
             }
             if (!target.isFile) {

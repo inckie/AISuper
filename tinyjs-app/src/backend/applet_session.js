@@ -56,13 +56,17 @@ export class AppletSession extends AppletCore {
     this.http = new HttpService();
   }
 
-  resolvePath(relativePath) {
-    if (!relativePath) return '';
-    const clean = relativePath.replace(/\\/g, '/');
-    if (clean.startsWith('/') || /^[a-zA-Z]:\//.test(clean)) {
-      return clean;
+  /** Throws when the path leads outside the folder of the applet. The same as `pathInsideApplet` in Kotlin. */
+  resolvePath(path) {
+    const outside = () => new Error(`Path is outside of the applet folder: ${path}`);
+    const parts = [];
+    for (const part of path.replace(/\\/g, '/').split('/')) {
+      if (part === '' || part === '.') continue;
+      if (part !== '..') parts.push(part);
+      else if (parts.pop() === undefined) throw outside();
     }
-    return `${this.baseDir}/${clean}`;
+    if (parts[0]?.includes(':')) throw outside(); // C:/
+    return `${this.baseDir}/${parts.join('/')}`;
   }
 
   async readTextFile(path) {
@@ -73,7 +77,7 @@ export class AppletSession extends AppletCore {
 
   async load() {
     await this.savedValues.init();
-    this.open(JSON.parse(await this.readTextFile(this.manifestPath)));
+    this.open(JSON.parse(await this.readTextFile(this.manifestPath.split(/[\\/]/).pop())));
 
     const sheets = {};
     for (const [id, { file }] of Object.entries(this.manifest.styles ?? {})) {
