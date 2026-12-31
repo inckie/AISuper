@@ -47,4 +47,4 @@ struct ResolvedStyle {
 
 std::optional<cui_color> parse_color(const std::string& raw);
 ResolvedStyle resolve_style_rule(const nlohmann::json& widget, const nlohmann::json& style_sheet);
-void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet, std::string& in_out_theme_key);
+void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet);

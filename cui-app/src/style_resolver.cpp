@@ -174,27 +174,12 @@ ResolvedStyle resolve_style_rule(const nlohmann::json& widget, const nlohmann::j
     return out;
 }
 
-void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet, std::string& in_out_theme_key) {
+void apply_theme_from_stylesheet(cui_ctx* ui, const nlohmann::json& style_sheet) {
     if (!ui || !style_sheet.is_object()) return;
 
     std::string scheme = to_lower(field(style_sheet, "scheme", "light"));
-    std::string name = field(style_sheet, "name", "");
-    std::string accent_str;
-    std::string danger_str;
-    if (auto tit = style_sheet.find("tokens"); tit != style_sheet.end() && tit->is_object()) {
-        if (auto ac = resolve_token_color(*tit, "accentColor")) {
-            accent_str = std::to_string(ac->r) + "," + std::to_string(ac->g) + "," + std::to_string(ac->b);
-        }
-        if (auto dc = resolve_token_color(*tit, "destructiveColor")) {
-            danger_str = std::to_string(dc->r) + "," + std::to_string(dc->g) + "," + std::to_string(dc->b);
-        }
-    }
-
-    std::string key = scheme + "|" + name + "|" + accent_str + "|" + danger_str;
-    if (key != in_out_theme_key) {
-        in_out_theme_key = key;
-        cui_set_theme(ui, (scheme == "dark") ? CUI_THEME_DARK : CUI_THEME_LIGHT);
-    }
+    // Every frame, because CUI switches to the theme of the system when that changes. Does nothing for the same theme.
+    cui_set_theme(ui, (scheme == "dark") ? CUI_THEME_DARK : CUI_THEME_LIGHT);
 
     cui_theme* theme = cui_theme_get(ui);
     if (theme) {
