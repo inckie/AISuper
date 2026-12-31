@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-31T21:10:00.000000+00:00'
+modified: '2026-12-31T21:15:00.000000+00:00'
 tags:
 - skills
 - mcp
@@ -19,15 +19,18 @@ This skill enables a "strong" AI model to develop, test, and debug AISuper apple
 
 ## 1. Connection
 
-**Desktop (JVM):** the app starts an MCP server on port 8081 (default) when launched with the `--mcp-server` flag. It listens on all network interfaces (`0.0.0.0`). Edits via `file_write` go straight to the applet folder on disk.
+**Desktop (JVM):** the app starts an MCP server on port 8081 (default) when launched with the `--mcp-server` flag. It listens on all network interfaces (`0.0.0.0`). It prints its URL with the access token at the start. The token is new at each start, unless you choose one with `--mcp-token <token>`; do that when a client has the URL in its settings. Edits via `file_write` go straight to the applet folder on disk.
 
-**Android (debug and release builds):** turn on the **MCP server** switch in **Settings** (opened from the applet list). It is off by default and the setting is remembered. While the switch is on, the server starts whenever a *folder* applet (SAF folder or local directory) is opened, and stops when that applet is closed or the switch is turned off. Zip applets are not supported. Turning the switch on while an applet is already open takes effect the next time a folder applet is opened. The switch card shows the URL with the phone's IP (e.g. `http://192.168.1.23:8081/sse`) and a Copy button once the server is running. There is no authentication: while it is on, anyone on the same network can read and edit applet files.
+**Android (debug and release builds):** turn on the **MCP server** switch in **Settings** (opened from the applet list). It is off by default and the setting is remembered. While the switch is on, the server starts whenever a *folder* applet (SAF folder or local directory) is opened, and stops when that applet is closed or the switch is turned off. Zip applets are not supported. Turning the switch on while an applet is already open takes effect the next time a folder applet is opened. The switch card shows the URL with the phone's IP and the access token (e.g. `http://192.168.1.23:8081/sse?token=…`) and a Copy button once the server is running. The token stays the same on this phone.
 
 Connect over Wi-Fi with the shown URL, or over USB with:
 ```
 adb forward tcp:8081 tcp:8081     # use another host port, e.g. 18081, if 8081 is taken on the PC
-http://127.0.0.1:8081/sse         # SSE; or POST http://127.0.0.1:8081/mcp for plain JSON-RPC
+http://127.0.0.1:8081/sse?token=…  # SSE; or POST http://127.0.0.1:8081/mcp?token=… for plain JSON-RPC
 ```
+
+**Access token:** every request needs it, as `?token=…` in the URL or as the header `Authorization: Bearer …`. Without it the answer is 401. It keeps out applets, which can send requests to `127.0.0.1` but must not control the harness, and others on the network. So never put the token into an applet, its files or a mock rule: `mcp_url`, which the server gives to the applet, has none. The connection is not encrypted, so use only networks that you trust.
+
 On Android, file edits live in an **in-memory overlay** until you call `fs_commit` (see section 9).
 
 The server code is shared by both platforms: [[src:internals/mcp-server]], [[src:internals/mcp-tools]], [[src:internals/applet-fs]], [[src:internals/overlay-fs]]; the Android host (toggle, screenshot, touch input) is [[src:internals/android-mcp-host]].

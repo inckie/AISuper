@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:28.009872+00:00'
 id: applet-developer-skill
-modified: '2026-12-31T08:00:00.000000+00:00'
+modified: '2026-12-31T21:15:00.000000+00:00'
 tags:
 - skills
 - development
@@ -36,9 +36,9 @@ If you are developing locally with full workspace access:
 1. Copy the template from `template/applet` or examine existing samples in `.agents/sample-applets`.
 2. Launch the AISuper JVM target via the [[src:internals/main-entry]] and pass your new applet directory as a command line argument, along with the `--mcp-server` flag:
    ```powershell
-   .\com.damn.aisuper.exe "C:\path\to\new-applet" --mcp-server 8081
+   .\com.damn.aisuper.exe "C:\path\to\new-applet" --mcp-server 8081 --mcp-token <token>
    ```
-3. The platform will boot, mount your folder as the applet root, and spin up the [[src:internals/mcp-server]].
+3. The platform will boot, mount your folder as the applet root, and spin up the [[src:internals/mcp-server]]. Connect to `http://127.0.0.1:8081/sse?token=<token>`. Without `--mcp-token` the app makes a token and prints the URL.
 
 ### Case 2: MCP-Only Interface (Remote/Agentic AI)
 If you are an AI agent running in a remote or restricted environment where the user has *already* copied the template and started the MCP server for you:

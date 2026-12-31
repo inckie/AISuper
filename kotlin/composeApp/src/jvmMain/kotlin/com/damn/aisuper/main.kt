@@ -56,7 +56,8 @@ fun main(args: Array<String>) = application {
     val mcpPort = args.indexOf("--mcp-server").let {
         if (it != -1) args.getOrNull(it + 1)?.toIntOrNull() ?: 8081 else null
     }
-    val cliPathArg = args.firstOrNull { !it.startsWith("--") && it != mcpPort?.toString() }
+    val mcpTokenArg = args.indexOf("--mcp-token").let { if (it != -1) args.getOrNull(it + 1) else null }
+    val cliPathArg = args.firstOrNull { !it.startsWith("--") && it != mcpPort?.toString() && it != mcpTokenArg }
 
     val initialCliResolution = remember(cliPathArg) {
         cliPathArg?.let { pathString ->
@@ -171,13 +172,15 @@ fun main(args: Array<String>) = application {
 
     if (mcpPort != null && initialCliApplet != null) {
         val logBuffer = remember { LogBufferSink() }
+        val mcpToken = remember { mcpTokenArg ?: McpServer.newToken() }
         LaunchedEffect(initialCliApplet, mcpPort, appletRoot) {
             Logger.addSink(logBuffer)
             withContext(Dispatchers.IO) {
                 try {
-                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, DirFs(appletRoot ?: File("").absoluteFile), allowMocks = true)
+                    val server = McpServer(initialCliApplet, mcpPort, logBuffer, DirFs(appletRoot ?: File("").absoluteFile), allowMocks = true, token = mcpToken)
                     mcpServer = server
                     server.start()
+                    println("MCP server: http://127.0.0.1:$mcpPort/sse?token=$mcpToken")
                 } catch (e: Exception) {
                     Logger.e("Harness", throwable = e) { "Failed to start MCP Server: ${e.message}" }
                 }
