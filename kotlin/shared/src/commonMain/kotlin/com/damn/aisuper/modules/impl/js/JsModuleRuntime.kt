@@ -1,15 +1,14 @@
 package com.damn.aisuper.modules.impl.js
 
 import com.damn.aisuper.engine.AppJSEngine
+import com.damn.aisuper.modules.ANY_ARGS
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
 import com.damn.aisuper.modules.impl.rpc.DescribableFeatureModule
 import com.damn.aisuper.rpc.MethodDescriptor
-import com.damn.aisuper.rpc.ParamDescriptor
 import com.damn.aisuper.runtime.AppletResourceLoader
 import com.damn.aisuper.runtime.ModuleDefinition
-import com.damn.aisuper.toolbox.ParameterType
 import com.damn.aisuper.util.Logger
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -138,8 +137,6 @@ class JsModuleRuntime(
         return value?.toString()?.replace("\n", " ")?.take(220) ?: "null"
     }
 }
-
-private val ANY_ARGS = listOf(ParamDescriptor("args", ParameterType.ARRAY, "Positional arguments array", required = false))
 
 /** Makes a [JsModuleRuntime] with its own engine, and loads its script. */
 class JsModuleFeatureModuleFactory(

@@ -146,8 +146,7 @@ class FeatureModuleHost(
             val baseContext = protect(contextFactory(definition), factory, byFunction)
             descriptions += SurfaceDescriptor(definition.name, description, SurfaceKind.NATIVE_MODULE, methods = methods)
             // Inside the permission check, and also for the tool module_call.
-            fun mocked(context: FeatureModuleContext) =
-                if (module is JsModuleRuntime) context else context.withMocks(byFunction)
+            fun mocked(context: FeatureModuleContext) = context.withMocks(byFunction, isJs = module is JsModuleRuntime)
             if (surfaceRegistry != null && definition.type != "rpcSurface") {
                 val surface = FeatureModuleRpcSurface(
                     name = definition.name,
@@ -190,15 +189,19 @@ class FeatureModuleHost(
         }
     }
 
-    /** Mock rules answer the functions that a module registers here. */
-    private fun FeatureModuleContext.withMocks(methods: Map<String, MethodDescriptor>): FeatureModuleContext {
+    /** Mock rules answer the functions that a module registers here. Their target is `<module>.<function>` for a JS module. */
+    private fun FeatureModuleContext.withMocks(methods: Map<String, MethodDescriptor>, isJs: Boolean): FeatureModuleContext {
         val context = this
+        fun answer(name: String, args: List<JsonElement>): JsonElement? {
+            val method = methods[name]
+            return mocks()?.answer(if (isJs && method != null) method.qualifiedName else name, method.namedArgs(args))
+        }
         return object : FeatureModuleContext by context {
             override suspend fun registerFunction(name: String, callback: (List<JsonElement>) -> JsonElement) =
-                context.registerFunction(name) { args -> mocks()?.answer(name, methods[name], args) ?: callback(args) }
+                context.registerFunction(name) { args -> answer(name, args) ?: callback(args) }
 
             override suspend fun registerSuspendFunction(name: String, callback: suspend (List<JsonElement>) -> JsonElement) =
-                context.registerSuspendFunction(name) { args -> mocks()?.answer(name, methods[name], args) ?: callback(args) }
+                context.registerSuspendFunction(name) { args -> answer(name, args) ?: callback(args) }
         }
     }
 

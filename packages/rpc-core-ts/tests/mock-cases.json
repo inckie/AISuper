@@ -1,5 +1,5 @@
 {
-  "about": "Mock rules, the same in every core. A case is one of core-cases.json with `mocks`: rules that answer native calls. They need no network: a call that no rule answers fails.",
+  "about": "Mock rules, the same in every core. A case is one of core-cases.json with `mocks`: rules that answer the functions that scripts call. They need no network.",
   "cases": [
     {
       "name": "the newest rule with matching arguments answers",
@@ -37,6 +37,97 @@
         { "target": "osGetBattery", "error": "Broken battery", "once": true }
       ],
       "steps": [{ "values": { "first": "Failed: Broken battery", "second": 42 } }]
+    },
+    {
+      "name": "a rule answers a function of a JS module, by its argument names or by all its arguments",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "sums", "script": "sums.js" }] } },
+      "files": {
+        "sums.js": [
+          "registerExports('sums', ['add', { name: 'half', parameters: [{ name: 'value', type: 'number' }] }]);",
+          "function add(a, b) { return a + b; }",
+          "function half(value) { return value / 2; }"
+        ],
+        "main.js": [
+          "async function initialize() {",
+          "  setValue('mocked', await sums_add(1, 2));",
+          "  setValue('real', await sums_add(2, 2));",
+          "  setValue('named', await sums_half(10));",
+          "  try { await sums_half(3); } catch (e) { setValue('failed', String(e.message)); }",
+          "}"
+        ]
+      },
+      "mocks": [
+        { "target": "sums.add", "match": { "args": [1, 2] }, "result": 100 },
+        { "target": "sums.half", "match": { "value": 10 }, "result": 7 },
+        { "target": "sums.half", "match": { "value": 3 }, "error": "Odd" }
+      ],
+      "steps": [{ "values": { "mocked": 100, "real": 4, "named": 7, "failed": "Odd" } }]
+    },
+    {
+      "name": "a rule answers storage and a dialog of the applet",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "async function initialize() {",
+          "  await storagePut('feature', 'name', 'real');",
+          "  setValue('saved', await storageGet('feature', 'name'));",
+          "  setValue('other', await storageGet('applet', 'name'));",
+          "  try { await persistentStoragePut('feature', 'name', 'x'); } catch (e) { setValue('full', String(e.message)); }",
+          "  setValue('yes', await confirm('Delete?', 'Files'));",
+          "  setValue('no', await confirm({ message: 'Send?' }));",
+          "}"
+        ]
+      },
+      "mocks": [
+        { "target": "storageGet", "match": { "scope": "applet", "key": "name" }, "result": "mocked" },
+        { "target": "persistentStoragePut", "error": "Disk is full" },
+        { "target": "confirm", "result": false },
+        { "target": "confirm", "match": { "message": "Delete?", "title": "Files" }, "result": true }
+      ],
+      "steps": [{ "values": { "saved": "real", "other": "mocked", "full": "Disk is full", "yes": true, "no": false } }]
+    },
+    {
+      "name": "no rule answers a permission question",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "files", "script": "files.js" }] } },
+      "files": {
+        "files.js": [
+          "registerExports('files', [{ name: 'wipe', description: 'Deletes all', sensitivity: 'destructive' }]);",
+          "function wipe() { return 'wiped'; }"
+        ],
+        "main.js": [
+          "async function wipe(key) { const answer = await files_wipe(); setValue(key, answer && answer.error ? 'refused' : answer); }"
+        ]
+      },
+      "mocks": [
+        { "target": "confirm", "result": true },
+        { "target": "files.wipe", "result": "mocked" }
+      ],
+      "steps": [
+        { "action": "wipe", "args": ["first"] },
+        { "answers": { "\"Core\" wants to run files.wipe.\n\nDeletes all": false } },
+        { "values": { "first": "refused" } },
+        { "action": "wipe", "args": ["second"] },
+        { "answers": { "\"Core\" wants to run files.wipe.\n\nDeletes all": true } },
+        { "values": { "second": "mocked" } }
+      ]
+    },
+    {
+      "name": "the test sends the events of a mocked subscription",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "os", "name": "os" }] } },
+      "files": {
+        "main.js": [
+          "async function initialize() { setValue('subscribed', (await osSubscribe('battery', 'onBattery')).success); }",
+          "function onBattery(battery) { setValue('level', battery.level); }"
+        ]
+      },
+      "mocks": [{ "target": "osSubscribe", "match": { "handler": "onBattery" }, "result": { "success": true, "error": null } }],
+      "steps": [
+        { "values": { "subscribed": true } },
+        { "action": "onBattery", "args": [{ "level": 5 }] },
+        { "values": { "level": 5 } },
+        { "action": "onBattery", "args": [{ "level": 80 }] },
+        { "values": { "level": 80 } }
+      ]
     }
   ]
 }

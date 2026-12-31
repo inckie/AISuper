@@ -38,6 +38,8 @@ class MockToolsTest {
         return status()
     }
 
+    private fun jsModule() = applet.currentManifest.value!!.features.values.flatMap { it.modules }.first { it.type == "jsModule" }.name
+
     @Test
     fun aSampleRunsOfflineAndShowsAForcedError() = runBlocking {
         val server = server(allowMocks = true)
@@ -52,6 +54,9 @@ class MockToolsTest {
 
         assertEquals(2, Json.parseToJsonElement(server.tool("mock_list")).jsonArray.single().jsonObject["hits"]!!.jsonPrimitive.content.toInt())
         assertTrue(runCatching { server.tool("mock_add", """{"target":"httpGett"}""") }.exceptionOrNull()?.message.orEmpty().contains("httpGet"))
+        assertTrue(runCatching { server.tool("mock_add", """{"target":"nomodule.load"}""") }.isFailure)
+        server.tool("mock_remove")
+        for (target in listOf("storageGet", "confirm", "${jsModule()}.load")) server.tool("mock_add", """{"target":"$target"}""")
         server.tool("mock_remove")
         assertEquals("[]", server.tool("mock_list"))
         applet.close()

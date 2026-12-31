@@ -64,7 +64,7 @@ class Feature(
     private val declaredModules: Set<String> = emptySet(),
     /** The modules of the applet itself. They stay when this feature ends. */
     private val appletModules: AppletModules? = null,
-    /** Rules that answer native calls, see [Applet.mocks]. */
+    /** Rules that answer calls of the scripts, see [Applet.mocks]. */
     private val mocks: () -> MockRegistry? = { null }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -122,7 +122,7 @@ class Feature(
 
             // The bindings of the feature script do not let a module use its own scopes.
             val moduleEngineFactory: suspend (String) -> AppJSEngine = { name ->
-                engineFactory().also { it.registerStorageBindings { persistent -> moduleStorage(name, persistent) } }
+                engineFactory().also { it.registerStorageBindings({ persistent -> moduleStorage(name, persistent) }, mocks) }
             }
             val factories = buildFeatureModuleFactories(
                 moduleEngineFactory, resourceLoader, appletModules?.definitions.orEmpty() + definition.modules

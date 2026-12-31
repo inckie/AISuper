@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-31T21:15:00.000000+00:00'
+modified: '2026-12-31T21:50:00.000000+00:00'
 tags:
 - skills
 - mcp
@@ -44,7 +44,7 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `action_send` | `action`, `args` (array) | Triggers a JS function in the current feature. |
 | `modules_list` | None | Describes the functions of the running feature's modules: parameters, and whether they are sensitive or destructive. |
 | `module_call` | `method` (`module.function`), `params` (object) | Calls one of them with the applet's own permissions, see [[applet-permissions]]. |
-| `mock_add` | `target`, `match` (object), `result`, `error`, `once` | Answers a native function without calling it. Debug builds and desktop only, see section 10. |
+| `mock_add` | `target`, `match` (object), `result`, `error`, `once` | Answers a function that scripts call without running it. Debug builds and desktop only, see section 10. |
 | `mock_list` | None | Lists the mock rules, and how many calls each has answered. |
 | `mock_remove` | `id` | Removes a mock rule, or all of them without `id`. |
 | `values_get` | None | Returns all current feature state variables. |
@@ -170,17 +170,35 @@ The **AI** button in the running applet's status bar (also **⋮ > Edit with AI*
 
 ## 10. Mock rules: run without a network, and force failures
 
-A mock rule answers a native call, such as `httpGet`, `osGetBattery` or `geoGetCurrent`, with a result or an error that you choose. The device and the network are not reached. Rules work for every function in `NativeModules.kt`, but not for storage, dialogs or the functions of JS modules.
+A mock rule answers a call of a script with a result or an error that you choose. The real function does not run. You can add and remove rules while the applet runs. The `target` is one of:
+
+- A native function: every one in `NativeModules.kt`, such as `httpGet`, `osGetBattery` or `geoGetCurrent`.
+- A storage function, such as `storageGet` or `persistentStoragePutObject`. The arguments are `scope`, `key` and `value`.
+- `confirm`, also for `showConfirmation` and `confirmation`. The arguments are the options, such as `message` and `title`. The result is `true` or `false`, and no dialog opens.
+- `<module>.<function>` of a JS module, such as `security.getPromoCards`.
+
+These cannot be mocked:
+
+- Functions inside one script, and those of the feature script: the runtime does not see such calls. Move the code to a JS module, or mock what it calls.
+- `getValue`, `setValue`, `setLayout`, `launchFeature` and the themes: they only change the applet itself. Use `value_set` and `feature_launch`.
+- Permission questions.
 
 ```json
 { "target": "httpGet", "match": { "url": "https://example.com/list.json" }, "result": "{\"items\":[]}" }
 { "target": "httpGet", "error": "No connection", "once": true }
 ```
 
-- `match` names the arguments as `modules_list` does. It needs only a part of them: objects match by the fields that the rule names, arrays by their first elements. Text must be equal.
+- `match` names the arguments as `modules_list` does. A JS function that is exported without parameter names has all its arguments in `args`: `{ "args": [1, 2] }`. It needs only a part of them: objects match by the fields that the rule names, arrays by their first elements. Text must be equal.
 - The newest rule that matches wins. A call that no rule matches is a real call.
 - With `error`, the call throws in the script. A real `httpGet` does not throw without a connection: it returns text that starts with `Error:`. Use that text as `result` to test that case.
 - The permission question still comes first. Answer it with `modal_respond`.
 - Rules stay after `applet_reload`, so add them first when the applet loads data at the start. Open the applet again to start without rules.
 
-Release builds have no `mock_*` tools. The Kotlin core has the rules in [[src:internals/mock-registry]]. The JavaScript core takes a registry from a test, in [[src:internals/mock-rules-ts]]. `mock-cases.json` in `packages/rpc-core-ts/tests` is checked against both.
+- A rule for `osSubscribe` or `audioSubscribe` stops the real events. Send your own with `action_send`: the `action` is the handler that the script named, and `args` has the event.
+
+Release builds have no `mock_*` tools, and applets can never set rules. The other runtimes take rules only while developing:
+
+- TinyJS (`tinyjs dev`): write an array of rules to `tinyjs-app/dev/mocks.json`. They count when you save the file, see [[src:tinyjs/dev-mocks]]. A built app does not contain this.
+- FluentOS (the dev server of its web shell): call `appletMocks.inject({ target, match, result })` in the console of the browser.
+
+The Kotlin core has the rules in [[src:internals/mock-registry]]. The JavaScript core takes a registry in `mocks`, from [[src:internals/mock-rules-ts]]. `mock-cases.json` in `packages/rpc-core-ts/tests` is checked against both.

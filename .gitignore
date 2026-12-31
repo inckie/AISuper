@@ -20,3 +20,5 @@ node_modules/
 /.temp/
 **/androidApp/release/
 externals/samsung-health-data-api*.aar
+# Mock rules of a developer, see tinyjs-app/dev/mocks.js
+/tinyjs-app/dev/mocks.json
