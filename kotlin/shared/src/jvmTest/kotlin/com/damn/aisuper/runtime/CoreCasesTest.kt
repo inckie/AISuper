@@ -38,6 +38,7 @@ class CoreCasesTest {
             put("id", JsonPrimitive("core"))
             put("name", JsonPrimitive("Core"))
             put("entryFeature", JsonPrimitive("main"))
+            case["modules"]?.let { put("modules", it) }
             put("features", case["features"]!!)
         }.toString()
         val files = case["files"]!!.jsonObject.mapValues { (_, lines) -> lines.jsonArray.joinToString("\n") { it.jsonPrimitive.content } }

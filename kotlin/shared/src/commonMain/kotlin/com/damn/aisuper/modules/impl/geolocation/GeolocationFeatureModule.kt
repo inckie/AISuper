@@ -42,9 +42,9 @@ class GeoIpGeolocationFeatureModule : FeatureModule {
         }
     }
 
-    override fun detach() {
-        resolver.close()
-    }
+    override fun detach() = Unit
+
+    override fun close() = resolver.close()
 }
 
 object GeoIpGeolocationFeatureModuleFactory : FeatureModuleFactory {

@@ -101,6 +101,19 @@ async function loadBundleInternal(app: AppletSourceDescriptor): Promise<AppletBu
     return p;
   };
 
+  for (const mod of [manifest, ...Object.values(manifest.features || {})].flatMap((it) => it.modules ?? [])) {
+    const path = mod.script;
+    if (mod.type !== 'jsModule' || !path) continue;
+    tasks.push(
+      fetchOnce(path).then((code) => {
+        modules[path] = code;
+        if (mod.name) {
+          modules[mod.name] = code;
+        }
+      })
+    );
+  }
+
   for (const [featureKey, featureDef] of Object.entries(manifest.features || {})) {
     if (featureDef.layout) {
       const path = featureDef.layout;
@@ -135,21 +148,6 @@ async function loadBundleInternal(app: AppletSourceDescriptor): Promise<AppletBu
           scripts[featureKey] = code;
         })
       );
-    }
-    if (Array.isArray(featureDef.modules)) {
-      for (const mod of featureDef.modules) {
-        if (mod.type === 'jsModule' && mod.script) {
-          const path = mod.script;
-          tasks.push(
-            fetchOnce(path).then((code) => {
-              modules[path] = code;
-              if (mod.name) {
-                modules[mod.name] = code;
-              }
-            })
-          );
-        }
-      }
     }
   }
 

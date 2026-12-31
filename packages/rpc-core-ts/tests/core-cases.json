@@ -117,6 +117,93 @@
       ]
     },
     {
+      "name": "the error of a module function reaches the script that called it",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "bad", "script": "bad.js" }] } },
+      "files": {
+        "bad.js": [
+          "registerExports('bad', ['now', 'later', 'text', 'fine']);",
+          "function now() { throw new Error('Expected now'); }",
+          "async function later() { throw new Error('Expected later'); }",
+          "function text() { throw 'Expected text'; }",
+          "function fine() { return 'Error: only a text'; }"
+        ],
+        "main.js": [
+          "async function look(name, call) { try { setValue(name, 'got ' + await call()); } catch (e) { setValue(name, 'caught ' + e.message); } }",
+          "async function initialize() { await look('now', bad_now); await look('later', bad_later); await look('text', bad_text); await look('fine', bad_fine); await bad_now(); }",
+          "function next() { setValue('next', true); }"
+        ]
+      },
+      "steps": [
+        { "values": { "now": "caught Expected now", "later": "caught Expected later", "text": "caught Expected text", "fine": "got Error: only a text" } },
+        { "action": "next" },
+        { "values": { "next": true } }
+      ]
+    },
+    {
+      "name": "an action waits until the one before it is done, also when that one waits for a dialog",
+      "features": { "main": { "script": "main.js" } },
+      "files": {
+        "main.js": [
+          "var log = [];",
+          "function note(text) { log.push(text); setValue('log', log.join()); }",
+          "function initialize() { subscribeValue('name', 'onName'); note('start'); }",
+          "async function ask() { note('ask'); note('answer ' + await confirm('Sure?')); }",
+          "function next() { note('next'); }",
+          "async function onName(key, value) { note(value); await confirm('Name?'); note(value + ' done'); }"
+        ]
+      },
+      "steps": [
+        { "action": "ask" },
+        { "values": { "log": "start,ask" } },
+        { "action": "next" },
+        { "answers": { "Sure?": true } },
+        { "values": { "log": "start,ask,answer true,next" } },
+        { "set": "name", "value": "a" },
+        { "values": { "log": "start,ask,answer true,next,a" } },
+        { "action": "next" },
+        { "answers": { "Name?": true } },
+        { "values": { "log": "start,ask,answer true,next,a,a done,next" } }
+      ]
+    },
+    {
+      "name": "a module of the applet itself lives as long as the applet, and wins over one with the same name",
+      "modules": [{ "type": "jsModule", "name": "player", "script": "player.js" }],
+      "features": {
+        "main": { "script": "main.js", "modules": [{ "type": "jsModule", "name": "own", "script": "own.js" }] },
+        "second": {
+          "script": "main.js",
+          "modules": [{ "type": "jsModule", "name": "own", "script": "own.js" }, { "type": "jsModule", "name": "player", "script": "own.js" }]
+        }
+      },
+      "files": {
+        "player.js": [
+          "registerExports('player', ['next', 'keep', 'kept', 'open']);",
+          "var count = 0;",
+          "function next() { count = count + 1; return count; }",
+          "async function keep(text) { await storagePut('module', 'note', text); await storagePut('module.global', 'note', text); }",
+          "async function kept(scope) { return await storageGet(scope, 'note'); }",
+          "async function open(feature) { await launchFeature(feature); }"
+        ],
+        "own.js": ["registerExports('own', ['next']);", "var count = 100;", "function next() { count = count + 1; return count; }"],
+        "main.js": [
+          "async function initialize() {",
+          "  setValue('player', await player_next());",
+          "  setValue('own', await own_next());",
+          "  setValue('module', await player_kept('module'));",
+          "  setValue('global', await player_kept('module.global'));",
+          "}",
+          "async function go(feature) { await player_keep('mine'); await player_open(feature); }"
+        ]
+      },
+      "steps": [
+        { "values": { "player": 1, "own": 101, "module": null, "global": null } },
+        { "action": "go", "args": ["second"] },
+        { "values": { "player": 2, "own": 101, "module": null, "global": "mine" } },
+        { "action": "launch:main" },
+        { "values": { "player": 3, "own": 101, "module": "mine", "global": "mine" } }
+      ]
+    },
+    {
       "name": "modules and the feature script do not see each other",
       "features": {
         "main": {

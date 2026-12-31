@@ -8,17 +8,11 @@ data class AppletManifest(
     val name: String,
     val entryFeature: String,
     val icon: String? = null,
-    /** Applet-level JS module definitions, shared across all features. */
-    val jsModules: Map<String, JsModuleDefinition> = emptyMap(),
+    /** Modules of the applet itself: every feature has them, and they live as long as the applet. */
+    val modules: List<ModuleDefinition> = emptyList(),
     val styles: Map<String, StyleDefinition> = emptyMap(),
     val defaultStyle: String? = null,
     val features: Map<String, FeatureDefinition>
-)
-
-@Serializable
-data class JsModuleDefinition(
-    val script: String,
-    val name: String? = null
 )
 
 enum class FeaturePresentationMode {

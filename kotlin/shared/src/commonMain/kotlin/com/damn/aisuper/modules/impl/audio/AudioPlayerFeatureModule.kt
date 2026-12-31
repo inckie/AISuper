@@ -48,8 +48,10 @@ class AudioPlayerFeatureModule(
     override fun detach() {
         stateJobs.forEach { it.cancel() }
         stateJobs.clear()
-        module.release()
+        subscriptions.clear()
     }
+
+    override fun close() = module.release()
 
     override fun handleCommand(target: String, command: String, args: List<JsonElement>): Boolean {
         val player = module.player(target) ?: return false

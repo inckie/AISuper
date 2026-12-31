@@ -20,66 +20,66 @@ private data class ScopeKeyArgs(
  * Supported JS scopes: "applet", "feature", "module", "module.global", "pod".
  */
 suspend fun AppJSEngine.registerStorageBindings(
-    featureTransient: StateStorage,
-    featurePersistent: StateStorage
+    /** Gives the persistent or the transient storage of the script, asked again for every call. */
+    storage: (persistent: Boolean) -> StateStorage
 ) {
     registerSuspendFunction("storageGet") { args ->
         val request = args.parseScopeAndKey("storageGet")
-        featureTransient.getString(request.scope, request.key)?.let { JsonPrimitive(it) } ?: JsonNull
+        storage(false).getString(request.scope, request.key)?.let { JsonPrimitive(it) } ?: JsonNull
     }
 
     registerSuspendFunction("storagePut") { args ->
         val request = args.parseScopeAndKey("storagePut")
         val value = args.stringArg(2) ?: throw IllegalArgumentException("storagePut requires a value string as 3rd argument")
-        featureTransient.putString(request.scope, request.key, value)
+        storage(false).putString(request.scope, request.key, value)
         JsonPrimitive(value)
     }
 
     registerSuspendFunction("storageDelete") { args ->
         val request = args.parseScopeAndKey("storageDelete")
-        featureTransient.delete(request.scope, request.key)
+        storage(false).delete(request.scope, request.key)
         JsonNull
     }
 
     registerSuspendFunction("persistentStorageGet") { args ->
         val request = args.parseScopeAndKey("persistentStorageGet")
-        featurePersistent.getString(request.scope, request.key)?.let { JsonPrimitive(it) } ?: JsonNull
+        storage(true).getString(request.scope, request.key)?.let { JsonPrimitive(it) } ?: JsonNull
     }
 
     registerSuspendFunction("persistentStoragePut") { args ->
         val request = args.parseScopeAndKey("persistentStoragePut")
         val value = args.stringArg(2) ?: throw IllegalArgumentException("persistentStoragePut requires a value string as 3rd argument")
-        featurePersistent.putString(request.scope, request.key, value)
+        storage(true).putString(request.scope, request.key, value)
         JsonPrimitive(value)
     }
 
     registerSuspendFunction("persistentStorageDelete") { args ->
         val request = args.parseScopeAndKey("persistentStorageDelete")
-        featurePersistent.delete(request.scope, request.key)
+        storage(true).delete(request.scope, request.key)
         JsonNull
     }
 
     registerSuspendFunction("storageGetObject") { args ->
         val request = args.parseScopeAndKey("storageGetObject")
-        featureTransient.getObject(request.scope, request.key) ?: JsonNull
+        storage(false).getObject(request.scope, request.key) ?: JsonNull
     }
 
     registerSuspendFunction("storagePutObject") { args ->
         val request = args.parseScopeAndKey("storagePutObject")
         val value = args.getOrNull(2) ?: throw IllegalArgumentException("storagePutObject requires a value as 3rd argument")
-        featureTransient.putObject(request.scope, request.key, value)
+        storage(false).putObject(request.scope, request.key, value)
         value
     }
 
     registerSuspendFunction("persistentStorageGetObject") { args ->
         val request = args.parseScopeAndKey("persistentStorageGetObject")
-        featurePersistent.getObject(request.scope, request.key) ?: JsonNull
+        storage(true).getObject(request.scope, request.key) ?: JsonNull
     }
 
     registerSuspendFunction("persistentStoragePutObject") { args ->
         val request = args.parseScopeAndKey("persistentStoragePutObject")
         val value = args.getOrNull(2) ?: throw IllegalArgumentException("persistentStoragePutObject requires a value as 3rd argument")
-        featurePersistent.putObject(request.scope, request.key, value)
+        storage(true).putObject(request.scope, request.key, value)
         value
     }
 }

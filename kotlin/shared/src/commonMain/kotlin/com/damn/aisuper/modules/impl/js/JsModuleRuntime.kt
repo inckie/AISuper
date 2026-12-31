@@ -8,7 +8,6 @@ import com.damn.aisuper.modules.impl.rpc.DescribableFeatureModule
 import com.damn.aisuper.rpc.MethodDescriptor
 import com.damn.aisuper.rpc.ParamDescriptor
 import com.damn.aisuper.runtime.AppletResourceLoader
-import com.damn.aisuper.runtime.JsModuleDefinition
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.damn.aisuper.toolbox.ParameterType
 import com.damn.aisuper.util.Logger
@@ -20,14 +19,16 @@ import kotlinx.serialization.json.jsonArray
 /**
  * Isolated JS module runtime with its own VM.
  *
- * Lifetime: created and loaded at Applet scope; attached/detached per Feature.
+ * Lifetime: that of its feature, or of the applet for a module of the applet itself, which is attached to each feature in turn.
  *
  * Script contract:
  *   registerExports("moduleName", ["fn1", { name: "fn2", description: "…", parameters: [...], sensitivity: "destructive" }])
  */
 class JsModuleRuntime(
     val id: String,
-    private val definition: JsModuleDefinition,
+    private val script: String,
+    /** What the module may call besides the functions of every engine: those of native modules, or of the feature script. */
+    private val hostFunctions: Set<String>,
     private val engine: AppJSEngine,
     private val resourceLoader: AppletResourceLoader
 ) : FeatureModule, DescribableFeatureModule {
@@ -51,19 +52,8 @@ class JsModuleRuntime(
         )
     }
 
-    private var currentImport: ModuleDefinition? = null
-    private var currentDeclaredHostFunctions: Set<String> = emptySet()
     private var hostInvoker: (suspend (String, List<JsonElement>) -> JsonElement)? = null
-    private val bridgedHostFunctions = mutableSetOf<String>()
-
-    /**
-     * Prepare per-feature import context before attach().
-     * Called by [JsModuleFeatureModuleFactory] when building the module for a feature.
-     */
-    fun configureForFeature(importDefinition: ModuleDefinition, declaredHostFunctions: Set<String>) {
-        currentImport = importDefinition
-        currentDeclaredHostFunctions = declaredHostFunctions
-    }
+    private var areHostFunctionsBridged = false
 
     suspend fun load() {
         // Register the export declaration callback
@@ -81,7 +71,7 @@ class JsModuleRuntime(
             JsonNull
         }
 
-        val bytes = resourceLoader.readBytes(definition.script)
+        val bytes = resourceLoader.readBytes(script)
         val scriptContent = bytes.decodeToString()
 
         // Evaluate script — this will trigger registerExports() call
@@ -94,20 +84,18 @@ class JsModuleRuntime(
     override suspend fun attach(context: FeatureModuleContext) {
         hostInvoker = { functionName, args -> context.call(functionName, args) }
 
-        val functionsToBridge = resolveHostFunctionsForCurrentFeature()
-        for (hostFunction in functionsToBridge) {
-            if (!bridgedHostFunctions.add(hostFunction)) continue
-            engine.registerSuspendFunction(hostFunction) { args ->
-                val invoker = hostInvoker ?: return@registerSuspendFunction JsonNull
-                Logger.i("JsModule", id) { "host bridge -> $hostFunction args=${safeArgs(args)}" }
-                val result = invoker(hostFunction, args)
-                Logger.i("JsModule", id) { "host bridge <- $hostFunction result=${safe(result)}" }
-                result
+        if (!areHostFunctionsBridged) {
+            areHostFunctionsBridged = true
+            for (hostFunction in hostFunctions) {
+                engine.registerSuspendFunction(hostFunction) { args ->
+                    val invoker = hostInvoker ?: return@registerSuspendFunction JsonNull
+                    Logger.i("JsModule", id) { "host bridge -> $hostFunction args=${safeArgs(args)}" }
+                    val result = invoker(hostFunction, args)
+                    Logger.i("JsModule", id) { "host bridge <- $hostFunction result=${safe(result)}" }
+                    result
+                }
             }
-        }
-
-        if (functionsToBridge.isNotEmpty()) {
-            Logger.i("JsModule", "Feature:${context.hashCode()}", id) { "bridged host functions: $functionsToBridge" }
+            Logger.i("JsModule", id) { "bridged host functions: $hostFunctions" }
         }
 
         for (exportedFn in exports.keys) {
@@ -124,42 +112,22 @@ class JsModuleRuntime(
 
     override fun detach() {
         hostInvoker = null
-        currentImport = null
-        currentDeclaredHostFunctions = emptySet()
     }
 
     /**
-     * Call a named function inside this module's isolated VM.
+     * Call a named function inside this module's isolated VM. Throws its error.
      */
     suspend fun callFunction(functionName: String, args: List<JsonElement>): JsonElement {
         if (!isScriptLoaded) return JsonNull
         Logger.i("JsModule", id) { "vm call -> $functionName args=${safeArgs(args)}" }
-        val result = engine.callFunction(functionName, args)
+        val result = engine.callFunctionOrThrow(functionName, args)
         Logger.i("JsModule", id) { "vm call <- $functionName result=${safe(result)}" }
         return result
     }
 
-    fun close() {
+    override fun close() {
         isScriptLoaded = false
         engine.close()
-    }
-
-    private fun resolveHostFunctionsForCurrentFeature(): Set<String> {
-        val names = linkedSetOf<String>()
-
-        // Module factories declare host-callable names; bridge all declared names.
-        names.addAll(currentDeclaredHostFunctions)
-
-        val configValue = currentImport?.config?.get("hostFunctions")
-        if (!configValue.isNullOrBlank()) {
-            configValue
-                .split(',')
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .forEach { names.add(it) }
-        }
-
-        return names
     }
 
     private fun safeArgs(args: List<JsonElement>): String {
@@ -173,13 +141,7 @@ class JsModuleRuntime(
 
 private val ANY_ARGS = listOf(ParamDescriptor("args", ParameterType.ARRAY, "Positional arguments array", required = false))
 
-/**
- * Factory for [JsModuleRuntime] modules.
- *
- * Owns the full lifecycle of JS module runtimes: creates engines, loads scripts,
- * and caches runtimes — all on demand inside [create].
- * This keeps all JS-module-specific logic out of Feature.
- */
+/** Makes a [JsModuleRuntime] with its own engine, and loads its script. */
 class JsModuleFeatureModuleFactory(
     private val engineFactory: suspend (String) -> AppJSEngine,
     private val resourceLoader: AppletResourceLoader,
@@ -188,39 +150,26 @@ class JsModuleFeatureModuleFactory(
 ) : FeatureModuleFactory {
     override val type: String = "jsModule"
 
-    private val runtimes = mutableMapOf<String, JsModuleRuntime>()
-
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
-        val runtime = runtimes.getOrPut(definition.name) {
-            val script = definition.script
-                ?: error("[AISuper][JsModule] No script for module '${definition.name}'")
-            val jsDef = JsModuleDefinition(script = script, name = definition.name)
-            JsModuleRuntime(
-                id = definition.name,
-                definition = jsDef,
-                engine = engineFactory(definition.name),
-                resourceLoader = resourceLoader
-            ).also { it.load() }
+        val script = definition.script
+            ?: error("[AISuper][JsModule] No script for module '${definition.name}'")
+        val declaredHostFunctions = allDefinitions.flatMap { moduleDef ->
+            factoriesByType.entries
+                .firstOrNull { (type, _) -> type.equals(moduleDef.type, ignoreCase = true) }
+                ?.value
+                ?.exposedFunctions
+                .orEmpty()
         }
-        val nativeModuleDefinitions = allDefinitions.filter {
-            !it.type.equals("jsModule", ignoreCase = true) && !it.type.equals("js", ignoreCase = true)
-        }
-        val declaredHostFunctions = nativeModuleDefinitions
-            .flatMap { moduleDef ->
-                factoriesByType.entries
-                    .firstOrNull { (type, _) -> type.equals(moduleDef.type, ignoreCase = true) }
-                    ?.value
-                    ?.exposedFunctions
-                    .orEmpty()
-            }
-            .toSet()
-
-        runtime.configureForFeature(definition, declaredHostFunctions)
-        return runtime
-    }
-
-    override fun close() {
-        runtimes.values.forEach { it.close() }
-        runtimes.clear()
+        val configuredHostFunctions = definition.config["hostFunctions"].orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        return JsModuleRuntime(
+            id = definition.name,
+            script = script,
+            hostFunctions = (declaredHostFunctions + configuredHostFunctions).toSet(),
+            engine = engineFactory(definition.name),
+            resourceLoader = resourceLoader
+        ).also { it.load() }
     }
 }

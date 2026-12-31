@@ -66,7 +66,7 @@ AISuper applets separate UI presentation (Features) from reusable business logic
 
 ### 3.2. JS Module Isolates
 - Modules in `feature.modules` (`type: "jsModule"`) end with their feature, as in every core. What must outlive it goes into storage.
-- Modules in `modules` of the manifest itself live **as long as the applet**, and keep their variables when the feature changes. Only TinyJS loads these so far, see the known limits in [[law-core-contracts]].
+- Modules in `modules` of the manifest itself live **as long as the applet**, and keep their variables when the feature changes.
 - Modules export callable methods using `registerExports(moduleName, [functions...])`, with names or descriptions. The host session checks [[applet-permissions]] before it runs a protected one.
 - The host session creates dynamic `${moduleName}_${functionName}` proxy functions in the active feature isolate, bridging calls synchronously across isolates.
 
@@ -177,5 +177,5 @@ Zero-dependency archive decompression engine utilizing standard Web Streams `Dec
 Sandboxed QuickJS worker thread for feature UI logic, reactive state bindings, layout switching, and confirmation modal dispatch.
 
 ### [[src:internals/tinyjs/module-worker|module_worker.js (JS Module Worker Isolate)]]
-Sandboxed, long-lived worker isolate for applet business modules (`auth`, `armada_api`, `security`, `kids_tracker`) persisting across feature navigations.
+Sandboxed worker isolate for one JS module. It ends with its feature, or with the applet when the manifest lists it at the top.
 <!-- ai:end -->

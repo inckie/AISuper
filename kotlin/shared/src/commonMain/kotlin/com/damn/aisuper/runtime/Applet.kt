@@ -2,6 +2,8 @@ package com.damn.aisuper.runtime
 
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.AppletUI
+import com.damn.aisuper.modules.AppletModules
+import com.damn.aisuper.modules.buildFeatureModuleFactories
 import com.damn.aisuper.permissions.AppletPermissions
 import com.damn.aisuper.permissions.PermissionQuestion
 import com.damn.aisuper.permissions.PermissionStore
@@ -11,9 +13,14 @@ import com.damn.aisuper.storage.StateStorageFactory
 import com.damn.aisuper.storage.StorageContext
 import com.damn.aisuper.storage.StorageScope
 import com.damn.aisuper.util.Logger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -86,6 +93,8 @@ class Applet(
         try {
             _currentFeature.value?.close()
             _currentFeature.value = null
+            appletModules?.close()
+            appletModules = null
 
             val bytes = resourceLoader.readBytes(manifestPath)
             val jsonString = bytes.decodeToString()
@@ -101,6 +110,11 @@ class Applet(
                 ask = if (presentationMode == FeaturePresentationMode.APP) ::askPermission else null
             )
 
+            appletModules = AppletModules(
+                manifest!!.modules,
+                buildFeatureModuleFactories(::createAppletModuleEngine, resourceLoader, manifest!!.modules)
+            )
+
             ui.loadStyleSheets(json, manifest, resourceLoader)
 
             val featureToLaunch = entryFeatureId ?: manifest!!.entryFeature
@@ -112,10 +126,20 @@ class Applet(
         }
     }
 
+    private var appletModules: AppletModules? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The engine of a JS module of the applet itself. Its storage is that of the module in the current feature. */
+    private suspend fun createAppletModuleEngine(name: String): AppJSEngine = registerGlobalFunctions(
+        engineFactory(),
+        // Does not wait: the script of the new feature may call this module, which answers one call at a time.
+        launch = { featureId -> scope.launch { launchFeature(featureId) } }
+    ) { persistent -> _currentFeature.value!!.storage(persistent, name) }
+
     private suspend fun registerGlobalFunctions(
         engine: AppJSEngine,
-        featureTransient: StateStorage,
-        featurePersistent: StateStorage
+        launch: suspend (String) -> Unit = ::launchFeature,
+        storage: (persistent: Boolean) -> StateStorage
     ): AppJSEngine {
         engine.registerFunction("consoleLog") { args ->
             Logger.i("JS", "Log") { args.joinToString(" ") { it.toString() } }
@@ -191,7 +215,7 @@ class Applet(
                 try { it.jsonPrimitive.contentOrNull } catch (_: Exception) { null }
             }
             if (featureId != null) {
-                launchFeature(featureId)
+                launch(featureId)
             }
             JsonNull
         }
@@ -233,10 +257,7 @@ class Applet(
         engine.registerSuspendFunction("confirmation", confirmHandler)
 
         // Storage bindings are registered via extension to keep argument parsing logic in one place.
-        engine.registerStorageBindings(
-            featureTransient = featureTransient,
-            featurePersistent = featurePersistent
-        )
+        engine.registerStorageBindings(storage)
         return engine
     }
 
@@ -249,11 +270,11 @@ class Applet(
 
             val storageContext = StorageContext(appletId = manifest!!.id, featureId = featureId)
 
-            val featureTransient = StateStorageFactory.createScoped(appletTransientStorage, storageContext, StorageScope.Feature)
-            val featurePersistent = StateStorageFactory.createScoped(appletPersistentStorage, storageContext, StorageScope.Feature)
-
             val decoratedEngineFactory: suspend () -> AppJSEngine = {
-                registerGlobalFunctions(engineFactory(), featureTransient, featurePersistent)
+                registerGlobalFunctions(engineFactory()) { persistent ->
+                    val backend = if (persistent) appletPersistentStorage else appletTransientStorage
+                    StateStorageFactory.createScoped(backend, storageContext, StorageScope.Feature)
+                }
             }
 
             val feature = Feature(
@@ -266,7 +287,8 @@ class Applet(
                 storageContext = storageContext,
                 presentationMode = presentationMode,
                 permissions = permissions,
-                declaredModules = manifest!!.features.values.flatMap { it.modules }.map { it.name }.toSet()
+                declaredModules = (manifest!!.modules + manifest!!.features.values.flatMap { it.modules }).map { it.name }.toSet(),
+                appletModules = appletModules
             )
             _currentFeature.value = feature
             feature.load()
@@ -300,6 +322,9 @@ class Applet(
     fun close() {
         modalHost.dismissAll()
         _currentFeature.value?.close()
+        appletModules?.close()
+        appletModules = null
+        scope.cancel()
     }
 }
 

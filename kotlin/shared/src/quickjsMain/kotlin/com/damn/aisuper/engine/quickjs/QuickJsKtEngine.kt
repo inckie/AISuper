@@ -18,6 +18,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
+/** [message] is that of the JavaScript error; [details] also has its type and stack. */
+private class ScriptException(message: String, val details: String) : Exception(message)
+
 class QuickJsKtEngine : AppJSEngine {
 
     private var cleanup: Cleanup? = null
@@ -54,23 +57,38 @@ class QuickJsKtEngine : AppJSEngine {
         }
     }
 
-    override suspend fun callFunction(functionName: String, args: List<JsonElement>): JsonElement {
+    override suspend fun callFunction(functionName: String, args: List<JsonElement>): JsonElement = try {
+        callFunctionOrThrow(functionName, args)
+    } catch (e: ScriptException) {
+        JsonPrimitive("Error: ${e.details}")
+    } catch (e: Exception) {
+        JsonPrimitive("Error: ${e.message}")
+    }
+
+    override suspend fun callFunctionOrThrow(functionName: String, args: List<JsonElement>): JsonElement {
         var callString = ""
         try {
             if (loadedScript == null) {
-                return JsonPrimitive("Error: Script is not loaded")
+                throw IllegalStateException("Script is not loaded")
             }
             if (functionName.isEmpty()) return JsonNull
 
             val argsString = args.joinToString(",") { jsonElementToJsLiteral(it) }
             callString = "$functionName($argsString)"
             // Wrap in an async IIFE so Promise-returning functions are properly awaited.
-            val awaitableCall = "_toHost(await (async function(){ return $callString; })())"
-            val result = quickJs.evaluate<Any?>(awaitableCall)
-            return anyToJsonElement(result)
+            // The library mixes the message of an error with its stack, so the error comes back as a value.
+            val awaitableCall = """
+                await (async function(){
+                    try { return [_toHost(await $callString)]; }
+                    catch (e) { return [e instanceof Error ? e.message : String(e), e + '\n' + (e?.stack ?? '')]; }
+                })()
+            """.trimIndent()
+            val result = quickJs.evaluate<List<Any?>>(awaitableCall)
+            if (result.size == 2) throw ScriptException(message = "${result[0]}", details = "${result[1]}")
+            return anyToJsonElement(result.single())
         } catch (e: Exception) {
             logEngineError("execute", functionName, args, callString, e)
-            return JsonPrimitive("Error: ${e.message}")
+            throw e
         }
     }
 
@@ -146,7 +164,7 @@ class QuickJsKtEngine : AppJSEngine {
     ) {
         val fn = functionName.ifBlank { "<script-load>" }
         val callPreview = if (callString.isNullOrBlank()) "<none>" else callString.take(500)
-        Logger.e("JS", "EngineError", throwable = error) { "stage=$stage function=$fn args=${safeArgs(args)} call=$callPreview message=${error.message}" }
+        Logger.e("JS", "EngineError", throwable = error) { "stage=$stage function=$fn args=${safeArgs(args)} call=$callPreview message=${(error as? ScriptException)?.details ?: error.message}" }
     }
 
     private fun safeArgs(args: List<JsonElement>): String =

@@ -49,7 +49,12 @@ class MyCustomModule : FeatureModule {
     }
 
     override fun detach() {
-        // Cleanup resources, cancel jobs
+        // The feature ends: cancel jobs and forget the functions of its script.
+        // A module at the top of applet.json is then attached to the next feature, so what must go on stays.
+    }
+
+    override fun close() {
+        // The module is not used again: release players, clients and connections.
     }
 }
 ```
