@@ -21,6 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /** Runs the applets of core-cases.json with the real engine. The JavaScript cores run the same file. See [[law-core-contracts]]. */
 class CoreCasesTest {
@@ -48,10 +49,13 @@ class CoreCasesTest {
                         applet.handleAction(step["action"]!!.jsonPrimitive.content, step["args"]?.jsonArray.orEmpty())
                     }
                     "set" in step -> applet.updateValue(step["set"]!!.jsonPrimitive.content, step["value"]!!)
-                    "message" in step -> {
-                        val dialog = withTimeoutOrNull(10_000) { applet.modalHost.activeModal.first { it != null } } as ConfirmationRequest?
-                        assertEquals(step["message"]!!.jsonPrimitive.content, dialog?.message, where)
-                        dialog!!.onResult(step["answer"]!!.jsonPrimitive.boolean)
+                    "answers" in step -> {
+                        val left = step["answers"]!!.jsonObject.toMutableMap()
+                        while (left.isNotEmpty()) {
+                            val dialog = withTimeoutOrNull(10_000) { applet.modalHost.activeModal.first { it != null } } as ConfirmationRequest?
+                            val answer = assertNotNull(left.remove(dialog?.message), "Dialog '${dialog?.message}' in $where")
+                            dialog!!.onResult(answer.jsonPrimitive.boolean)
+                        }
                     }
                     else -> {
                         val expected = step["values"]!!.jsonObject

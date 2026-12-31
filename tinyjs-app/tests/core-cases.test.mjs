@@ -23,10 +23,14 @@ for (const { name, features, files, steps } of cases) {
       for (const step of steps) {
         if (step.action) void session.sendAction(step.action, step.args);
         else if (step.set) await session.setValue(step.set, step.value);
-        else if (step.message) {
-          await until(() => session.activeModal);
-          assert.equal(session.activeModal?.message, step.message);
-          session.respondToModal(session.activeModal.id, step.answer);
+        else if (step.answers) {
+          for (const left = { ...step.answers }; Object.keys(left).length > 0; ) {
+            await until(() => session.activeModal);
+            const { id, message } = session.activeModal ?? {};
+            assert.ok(message in left, `Dialog '${message}', but expected ${Object.keys(left)}`);
+            session.respondToModal(id, left[message]);
+            delete left[message];
+          }
         } else {
           const seen = () => Object.fromEntries(Object.keys(step.values).map((key) => [key, session.values[key]]));
           await until(() => JSON.stringify(seen()) === JSON.stringify(step.values));

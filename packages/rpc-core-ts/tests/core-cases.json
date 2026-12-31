@@ -1,5 +1,5 @@
 {
-  "about": "What an applet observes, the same in every core: CoreCasesTest.kt, tinyjs-app/tests/core-cases.test.mjs and FluentOS run these. A step calls an action, changes a value as a widget does, answers the open dialog, or waits for values.",
+  "about": "What an applet observes, the same in every core: CoreCasesTest.kt, tinyjs-app/tests/core-cases.test.mjs and FluentOS run these. A step calls an action, changes a value as a widget does, answers the dialogs by their messages in the order they appear, or waits for values.",
   "cases": [
     {
       "name": "a subscriber gets the key and the value, after the script that set it",
@@ -80,8 +80,7 @@
       },
       "steps": [
         { "action": "ask" },
-        { "answer": true, "message": "First" },
-        { "answer": false, "message": "Second" },
+        { "answers": { "First": true, "Second": false } },
         { "values": { "first": true, "second": false } }
       ]
     },
