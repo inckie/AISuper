@@ -3,6 +3,7 @@ package com.damn.aisuper.modules.impl.geolocation
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.runtime.ModuleDefinition
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -48,7 +49,8 @@ class GeoIpGeolocationFeatureModule : FeatureModule {
 
 object GeoIpGeolocationFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "geolocation"
-    override val exposedFunctions: Set<String> = setOf("geoRequestPermission", "geoGetCurrent")
+    override val methods = NativeModules.methods.getValue(type)
+    override fun denied(function: String) = if (function == "geoRequestPermission") JsonPrimitive(false) else super.denied(function)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         return GeoIpGeolocationFeatureModule()

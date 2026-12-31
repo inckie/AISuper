@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-11-08T02:31:36.017418+00:00'
 id: modal-dialog-system
-modified: '2026-12-25T23:25:01.802988+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - modal
 - dialog
@@ -66,8 +66,10 @@ Defined in `shared/src/commonMain/kotlin/com/damn/aisuper/modal/ModalModels.kt`:
 - `ModalHostState`: Interface with:
   - `val activeModal: StateFlow<ModalRequest?>`
   - `suspend fun showConfirmation(...): Boolean`
-  - `fun respondToActive(confirmed: Boolean): Boolean`
-  - `fun dismissCurrent()`
+  - `fun respondToActive(confirmed: Boolean, byUser: Boolean = true): Boolean`
+  - `suspend fun ask(...): ModalAnswer?`: also tells a closed dialog from a refusal
+  - `fun dismissAll()`
+- Dialogs wait for each other. A new one does not close the open one, so an applet cannot answer a question of [[applet-permissions]] that way.
 - `DefaultModalHostState`: Multiplatform thread-safe implementation backed by Kotlin Coroutines (`CompletableDeferred`).
 
 ---

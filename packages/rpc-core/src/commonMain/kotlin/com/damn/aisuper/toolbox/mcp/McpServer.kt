@@ -15,6 +15,7 @@ import com.damn.aisuper.rpc.RpcParams
 import com.damn.aisuper.rpc.RpcResult
 import com.damn.aisuper.rpc.RpcRouter
 import com.damn.aisuper.rpc.RpcScope
+import com.damn.aisuper.rpc.Sensitivity
 import com.damn.aisuper.rpc.Surfaces
 
 /**
@@ -169,6 +170,10 @@ class McpServer(
             put("name", method.qualifiedName)
             put("description", method.description)
             put("inputSchema", inputSchema)
+            when {
+                method.readOnly -> put("annotations", buildJsonObject { put("readOnlyHint", true) })
+                method.sensitivity == Sensitivity.DESTRUCTIVE -> put("annotations", buildJsonObject { put("destructiveHint", true) })
+            }
         }
     }
 

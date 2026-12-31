@@ -3,6 +3,7 @@ package com.damn.aisuper.modules.impl.os
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.runtime.ModuleDefinition
 import com.damn.aisuper.util.Logger
 import kotlinx.coroutines.CancellationException
@@ -178,10 +179,7 @@ private fun localeFields(raw: String): Map<String, JsonElement>? {
 
 object OsFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "os"
-    override val exposedFunctions: Set<String> =
-        setOf(
-            "osGetBattery", "osGetLocale", "osGetTheme", "osGetNetwork", "osSetClipboard", "osSubscribe", "osUnsubscribe"
-        )
+    override val methods = NativeModules.methods.getValue(type)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule = OsFeatureModule()
 }

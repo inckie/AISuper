@@ -1,5 +1,6 @@
 package com.damn.aisuper.headless
 
+import com.damn.aisuper.permissions.Grant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -33,6 +34,13 @@ data class ModuleCommandRequest(
     val target: String,
     val command: String,
     val args: List<JsonElement> = emptyList()
+)
+
+@Serializable
+data class SetPermissionRequest(
+    val appletId: String,
+    val permission: String,
+    val grant: Grant
 )
 
 @Serializable

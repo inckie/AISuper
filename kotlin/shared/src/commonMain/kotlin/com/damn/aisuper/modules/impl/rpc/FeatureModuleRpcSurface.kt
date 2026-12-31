@@ -33,6 +33,7 @@ class FeatureModuleRpcSurface(
     override val name: String,
     private val description: String = "",
     private val kind: SurfaceKind = SurfaceKind.NATIVE_MODULE,
+    /** By the name of the registered function. */
     private val explicitDescriptors: Map<String, MethodDescriptor> = emptyMap()
 ) : RpcSurface {
 
@@ -122,10 +123,9 @@ class FeatureModuleRpcSurface(
 
     private fun resolveTargetName(cleanName: String): String? {
         if (cleanName in suspendHandlers || cleanName in syncHandlers) return cleanName
-        val matchByAlias = explicitDescriptors.values.firstOrNull { desc ->
-            desc.name == cleanName || cleanName in desc.aliases
-        }?.name
-        return matchByAlias?.takeIf { it in suspendHandlers || it in syncHandlers }
+        return explicitDescriptors.entries.firstOrNull { (function, desc) ->
+            (function in suspendHandlers || function in syncHandlers) && (desc.name == cleanName || cleanName in desc.aliases)
+        }?.key
     }
 
     private fun toArgsList(methodName: String, params: RpcParams): List<JsonElement> = when (params) {
@@ -140,7 +140,7 @@ class FeatureModuleRpcSurface(
                 val explicitParams = explicitDescriptors[methodName]?.parameters
                     ?.sortedBy { it.position }
                     .orEmpty()
-                if (explicitParams.isNotEmpty()) {
+                if (explicitParams.isNotEmpty() && explicitParams.singleOrNull()?.name != "args") {
                     val lastPresentIdx = explicitParams.indexOfLast { it.name in obj }
                     if (lastPresentIdx < 0) emptyList()
                     else (0..lastPresentIdx).map { idx -> obj[explicitParams[idx].name] ?: JsonNull }

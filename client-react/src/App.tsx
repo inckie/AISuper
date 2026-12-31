@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bug, Settings, FolderOpen, FileArchive, UploadCloud } from 'lucide-react';
+import type { AppletPermissionList } from '@aisuper/rpc-core';
+import { Bug, Settings, Shield, FolderOpen, FileArchive, UploadCloud } from 'lucide-react';
 import { serverApi } from './api';
 import {
   parseColorOrNull,
+  PermissionsPanel,
   useFocusRegistry,
   useFrameworkLabel,
   WidgetRenderer,
@@ -20,6 +22,8 @@ export default function App(): JSX.Element {
   const [error, setError] = useState<string>('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
+  /** Null while the permission screen is closed. */
+  const [permissions, setPermissions] = useState<AppletPermissionList[] | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const focusRegistry = useFocusRegistry();
@@ -43,6 +47,7 @@ export default function App(): JSX.Element {
     });
 
     const stopState = tiny.api.on('state', (payload: HeadlessSessionSnapshot) => {
+      setSessionId(payload.sessionId); // An applet that still starts can already show a dialog.
       setSnapshot(payload);
       setStatus(`Live (${payload.reason})`);
     });
@@ -176,6 +181,14 @@ export default function App(): JSX.Element {
     }
   }
 
+  async function showPermissions(load: Promise<AppletPermissionList[]>): Promise<void> {
+    try {
+      setPermissions(await load);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   async function handlePickFolder() {
     const tiny = (window as any).tiny;
     if (tiny?.dialog?.pickFolder) {
@@ -254,6 +267,13 @@ export default function App(): JSX.Element {
             title="Debug"
           >
             <Bug size={18} />
+          </button>
+          <button
+            className={`icon-btn${permissions ? ' active' : ''}`}
+            onClick={() => (permissions ? setPermissions(null) : showPermissions(serverApi.permissions(settings.baseUrl)))}
+            title="Applet permissions"
+          >
+            <Shield size={18} />
           </button>
           <button
             className={`icon-btn${settingsOpen ? ' active' : ''}`}
@@ -337,6 +357,21 @@ export default function App(): JSX.Element {
             connectSession(newSettings);
           }}
         />
+      )}
+
+      {permissions && (
+        <aside className="panel right-panel">
+          <h2>Applet permissions</h2>
+          <div className="tab-content">
+            <PermissionsPanel
+              applets={permissions}
+              onChange={(appletId, permission, grant) => showPermissions(serverApi.setPermission(settings.baseUrl, appletId, permission, grant))}
+            />
+          </div>
+          <div className="panel-actions">
+            <button className="ghost-btn" onClick={() => setPermissions(null)}>Close</button>
+          </div>
+        </aside>
       )}
 
       {debugOpen && (

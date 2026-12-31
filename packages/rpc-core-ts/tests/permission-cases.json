@@ -1,0 +1,61 @@
+{
+  "methods": {
+    "plain": { "name": "plain", "qualifiedName": "m.plain" },
+    "network": { "name": "load", "qualifiedName": "m.load", "permission": "network" },
+    "location": { "name": "locate", "qualifiedName": "m.locate", "permission": "location", "sensitivity": "sensitive" },
+    "delete": { "name": "delete", "qualifiedName": "m.delete", "description": "Deletes a file", "sensitivity": "destructive" },
+    "unknown": { "name": "future", "qualifiedName": "m.future", "sensitivity": "something new" },
+    "read": { "name": "read", "qualifiedName": "m.read", "permission": "m.files", "sensitivity": "sensitive" },
+    "erase": { "name": "erase", "qualifiedName": "m.erase", "permission": "m.files", "sensitivity": "destructive" }
+  },
+  "cases": [
+    { "name": "a function without a mark needs no permission", "steps": [{ "call": "plain", "allowed": true }] },
+    { "name": "a normal permission is allowed without a question, and can be turned off", "steps": [
+      { "call": "network", "allowed": true },
+      { "set": "network", "grant": "deny" },
+      { "call": "network", "allowed": false }
+    ] },
+    { "name": "yes to a sensitive function is remembered", "steps": [
+      { "call": "location", "answer": true, "message": "\"Test\" wants to use your location.", "allowed": true },
+      { "restart": true },
+      { "call": "location", "allowed": true }
+    ] },
+    { "name": "the first no lasts until the restart, the second for good", "steps": [
+      { "call": "location", "answer": false, "allowed": false },
+      { "call": "location", "allowed": false },
+      { "restart": true },
+      { "call": "location", "answer": false, "allowed": false },
+      { "restart": true },
+      { "call": "location", "allowed": false },
+      { "set": "location", "grant": "ask" },
+      { "call": "location", "answer": true, "allowed": true }
+    ] },
+    { "name": "a closed dialog refuses the call and nothing more", "steps": [
+      { "call": "location", "answer": null, "allowed": false },
+      { "call": "location", "answer": true, "allowed": true }
+    ] },
+    { "name": "a change on the screen counts at once", "steps": [
+      { "call": "location", "answer": false, "allowed": false },
+      { "set": "location", "grant": "allow" },
+      { "call": "location", "allowed": true },
+      { "set": "location", "grant": "ask" },
+      { "call": "location", "answer": false, "allowed": false }
+    ] },
+    { "name": "a destructive function asks every time, unless it is always allowed", "steps": [
+      { "call": "delete", "answer": true, "message": "\"Test\" wants to run m.delete.\n\nDeletes a file", "allowed": true },
+      { "call": "delete", "answer": false, "allowed": false },
+      { "call": "delete", "answer": true, "allowed": true },
+      { "set": "m.destructive", "grant": "allow" },
+      { "call": "delete", "allowed": true }
+    ] },
+    { "name": "a mark that this version does not know is sensitive", "steps": [
+      { "call": "unknown", "answer": true, "allowed": true },
+      { "call": "unknown", "allowed": true }
+    ] },
+    { "name": "the strictest function decides for a shared permission", "steps": [
+      { "call": "read", "answer": true, "allowed": true },
+      { "call": "erase", "answer": true, "allowed": true },
+      { "call": "read", "answer": false, "allowed": false }
+    ] }
+  ]
+}

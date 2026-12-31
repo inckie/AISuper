@@ -1,5 +1,7 @@
 package com.damn.aisuper.headless
 
+import com.damn.aisuper.permissions.AppletPermissionList
+import com.damn.aisuper.permissions.Grant
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -60,6 +62,14 @@ class RemoteAppletClient(
     suspend fun respondModal(sessionId: String, id: String, confirmed: Boolean): HeadlessSessionSnapshot {
         return httpClient.post("$baseUrl/sessions/$sessionId/modal-response") {
             setBody(ModalResponseRequest(id, confirmed))
+        }.body()
+    }
+
+    suspend fun permissions(): List<AppletPermissionList> = httpClient.get("$baseUrl/permissions").body()
+
+    suspend fun setPermission(appletId: String, permission: String, grant: Grant): List<AppletPermissionList> {
+        return httpClient.post("$baseUrl/permissions") {
+            setBody(SetPermissionRequest(appletId, permission, grant))
         }.body()
     }
 

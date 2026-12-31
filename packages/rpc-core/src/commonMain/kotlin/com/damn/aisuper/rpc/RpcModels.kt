@@ -135,6 +135,22 @@ data class ParamDescriptor(
     }
 }
 
+/** How careful the host is before an applet may call a method. The names are the wire format. */
+enum class Sensitivity(val wireName: String) {
+    /** Runs without a question. */
+    NORMAL("normal"),
+    /** Reads private data or acts for the user: asked once. */
+    SENSITIVE("sensitive"),
+    /** Deletes or changes something for good: asked every time. */
+    DESTRUCTIVE("destructive");
+
+    companion object {
+        /** A name that this version does not know is treated as sensitive, not as harmless. */
+        fun fromWireName(raw: String?): Sensitivity =
+            if (raw == null) NORMAL else entries.find { it.wireName == raw.trim().lowercase() } ?: SENSITIVE
+    }
+}
+
 data class MethodDescriptor(
     val name: String,
     val qualifiedName: String,
@@ -143,8 +159,16 @@ data class MethodDescriptor(
     val parameters: List<ParamDescriptor> = emptyList(),
     val returnsDescription: String? = null,
     val exposeInMcp: Boolean = true,
-    val readOnly: Boolean = false
+    val readOnly: Boolean = false,
+    val sensitivity: Sensitivity = Sensitivity.NORMAL,
+    /** The permission that covers this method. Methods with the same one are allowed together. */
+    val permission: String? = null
 ) {
+    /** The permission that a caller needs, or null for a method that anyone may call. */
+    val requiredPermission: String?
+        get() = permission
+            ?: if (sensitivity == Sensitivity.NORMAL) null else "${qualifiedName.substringBefore('.')}.${sensitivity.wireName}"
+
     fun toJson(): JsonObject = buildJsonObject {
         put("name", name)
         put("qualifiedName", qualifiedName)
@@ -156,6 +180,8 @@ data class MethodDescriptor(
         put("description", description)
         put("exposeInMcp", exposeInMcp)
         put("readOnly", readOnly)
+        if (sensitivity != Sensitivity.NORMAL) put("sensitivity", sensitivity.wireName)
+        permission?.let { put("permission", it) }
         returnsDescription?.takeIf { it.isNotBlank() }?.let { put("returns", it) }
         put("parameters", buildJsonArray {
             parameters.forEach { add(it.toJson()) }
@@ -192,7 +218,9 @@ data class MethodDescriptor(
                 parameters = params,
                 returnsDescription = returnsDesc,
                 exposeInMcp = expose,
-                readOnly = readOnly
+                readOnly = readOnly,
+                sensitivity = Sensitivity.fromWireName((obj["sensitivity"] as? JsonPrimitive)?.contentOrNull),
+                permission = (obj["permission"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
             )
         }
     }
@@ -339,7 +367,9 @@ data class RpcCallContext(
     val caller: String = "local",
     val transport: String = "direct",
     val remoteIp: String? = null,
-    val peerKeyId: String? = null
+    val peerKeyId: String? = null,
+    /** Asks whether this caller may call the method. Null for a caller that needs no permission, such as the host. */
+    val authorize: (suspend (MethodDescriptor) -> Boolean)? = null
 ) {
     companion object {
         val LOCAL = RpcCallContext(caller = "local", transport = "direct")
@@ -354,6 +384,7 @@ object RpcErrorCodes {
     const val METHOD_NOT_FOUND = -32601
     const val INVALID_PARAMS = -32602
     const val INTERNAL_ERROR = -32603
+    const val PERMISSION_DENIED = -32003
 }
 
 class RpcException(

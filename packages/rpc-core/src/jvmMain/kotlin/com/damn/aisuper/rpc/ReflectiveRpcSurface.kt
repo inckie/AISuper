@@ -244,7 +244,9 @@ class ReflectiveRpcSurface(
                 parameters = paramDescriptors,
                 returnsDescription = ann.returnsDescription.trim().takeIf { it.isNotEmpty() },
                 exposeInMcp = ann.exposeInMcp,
-                readOnly = ann.readOnly
+                readOnly = ann.readOnly,
+                sensitivity = ann.sensitivity,
+                permission = ann.permission.trim().takeIf { it.isNotEmpty() }
             )
 
             discovered[canonicalName] = BoundMethod(

@@ -3,7 +3,7 @@ categories:
 - skills
 created: '2026-06-20T04:51:14.261146+00:00'
 id: native-modules-skill
-modified: '2026-12-18T05:49:08.178820+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - skills
 - native-modules
@@ -24,7 +24,7 @@ Native modules bridge the gap between the JavaScript execution environment and t
 
 ### Key Components
 - **`FeatureModule`**: The implementation of the module logic.
-- **`FeatureModuleFactory`**: Responsible for creating module instances and declaring which JS functions it exposes.
+- **`FeatureModuleFactory`**: Responsible for creating module instances and describing the JS functions it exposes.
 - **`FeatureModuleContext`**: Provides access to storage, UI state updates, and JS function registration.
 - **`NativeCommandFeatureModule`**: (Optional) Allows the module to handle direct commands from the layout XML (e.g., via `ModuleCommand`).
 
@@ -55,17 +55,14 @@ class MyCustomModule : FeatureModule {
 ```
 
 ### Step 2: Create and Register the Factory
-Create an `object` that implements `FeatureModuleFactory`. This is where you declare the `type` string (used in `applet.json`) and the `exposedFunctions`.
+Create an `object` that implements `FeatureModuleFactory`. This is where you declare the `type` string (used in `applet.json`). Describe the functions in `NativeModules.kt`, and give each one that reads private data or deletes something a `sensitivity`, see [[applet-permissions]].
 
 ```kotlin
 object MyCustomModuleFactory : FeatureModuleFactory {
     override val type: String = "myCustomType"
 
-    // IMPORTANT: Only functions listed here will be available to JS
-    override val exposedFunctions: Set<String> = setOf(
-        "myNativeFunction",
-        "myAsyncNativeFunction"
-    )
+    // IMPORTANT: Only functions described here will be available to JS
+    override val methods = NativeModules.methods.getValue(type)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         return MyCustomModule()
@@ -73,7 +70,7 @@ object MyCustomModuleFactory : FeatureModuleFactory {
 }
 ```
 
-Register the factory in `FeatureModuleFactories.kt` (or wherever your app initializes its module registry).
+Register the factory in `FeatureModuleFactories.kt` (or wherever your app initializes its module registry). Then update the copies for the JavaScript cores: `AISUPER_UPDATE_COPIES=1 ./gradlew :shared:jvmTest --tests "*NativeModulesCopyTest"` in `kotlin`.
 
 ### Step 3: Update TypeScript Definitions
 Add the new functions to `modules-ts/types/runtime-globals.d.ts` so the AI and the build system know about them.
@@ -117,6 +114,6 @@ AISuper's `:shared` module (`com.damn.aisuper.modules.impl.rpc`) interoperates b
 
 ## 5. Troubleshooting
 
-- **"Function not found" in JS**: Ensure the function name is included in the factory's `exposedFunctions` set.
+- **"Function not found" in JS**: Ensure the function name is described in the factory's `methods`.
 - **Type mismatch**: Remember that Keight converts JS types to `JsonElement`. Numbers from JS might come in as `JsonPrimitive` containing a string or a numeric type; use `doubleOrNull()` or `longOrNull()` carefully.
 - **Blocking the UI**: Use `registerSuspendFunction` for any work that might take time, as these are executed in a coroutine-friendly way.

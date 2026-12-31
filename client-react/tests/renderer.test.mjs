@@ -15,7 +15,7 @@ const vite = await createServer({
   logLevel: 'error'
 });
 after(() => vite.close());
-const { WidgetRenderer } = await vite.ssrLoadModule('../packages/applet-web-runtime/src/index.ts');
+const { PermissionsPanel, WidgetRenderer } = await vite.ssrLoadModule('../packages/applet-web-runtime/src/index.ts');
 
 const props = (widget, rest) => ({ widget, values: {}, onValueChange() {}, onAction() {}, ...rest });
 const draw = (widget, rest) => renderToStaticMarkup(createElement(WidgetRenderer, props(widget, rest)));
@@ -68,4 +68,14 @@ test('the recorded message of the Kotlin server is drawn', () => {
   assert.match(drawn, /Delete/);
   assert.match(drawn, /type="range"/);
   assert.equal(message.modal.title, 'Delete?');
+});
+
+test('the permission panel names the applets and their choices', () => {
+  const applets = [{ id: 'w', name: 'Weather', modules: [], permissions: [
+    { id: 'location', label: 'use your location', sensitivity: 'sensitive', grant: 'deny', methods: ['geo.geoGetCurrent'] }
+  ] }];
+  const drawn = renderToStaticMarkup(createElement(PermissionsPanel, { applets, onChange() {} }));
+  assert.match(drawn, /Weather/);
+  assert.match(drawn, /use your location: Don&#x27;t allow/);
+  assert.match(renderToStaticMarkup(createElement(PermissionsPanel, { applets: [], onChange() {} })), /No applet has run yet/);
 });

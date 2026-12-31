@@ -3,6 +3,7 @@ package com.damn.aisuper.modules.impl.audio
 import com.damn.aisuper.modules.FeatureModule
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleFactory
+import com.damn.aisuper.modules.NativeModules
 import com.damn.aisuper.modules.NativeCommandFeatureModule
 import com.damn.aisuper.runtime.ModuleDefinition
 import kotlinx.coroutines.Job
@@ -207,18 +208,7 @@ class AudioPlayerFeatureModule(
 
 object AudioPlayerFeatureModuleFactory : FeatureModuleFactory {
     override val type: String = "audioPlayer"
-    override val exposedFunctions: Set<String> = setOf(
-        "getAudioPlayers",
-        "audioGetState",
-        "audioLoad",
-        "audioSetMetadata",
-        "audioPlay",
-        "audioPause",
-        "audioStop",
-        "audioSeek",
-        "audioSubscribe",
-        "audioUnsubscribe"
-    )
+    override val methods = NativeModules.methods.getValue(type)
 
     override suspend fun create(definition: ModuleDefinition): FeatureModule {
         val names = definition.config["players"]

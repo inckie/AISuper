@@ -28,11 +28,23 @@ data class ConfirmationRequest(
     val onResult: (Boolean) -> Unit
 ) : ModalRequest
 
+/** An answer to a dialog. [byUser] is false when a test tool gave it; such an answer must not be remembered. */
+data class ModalAnswer(val confirmed: Boolean, val byUser: Boolean = true)
+
 /**
  * Interface for modal context / host state.
  */
 interface ModalHostState {
     val activeModal: StateFlow<ModalRequest?>
+
+    /** Shows a dialog, after those that are already open. Null when it was closed without an answer. */
+    suspend fun ask(
+        title: String,
+        message: String,
+        confirmText: String = "OK",
+        cancelText: String = "Cancel",
+        isDestructive: Boolean = false
+    ): ModalAnswer?
 
     suspend fun showConfirmation(
         title: String,
@@ -40,9 +52,9 @@ interface ModalHostState {
         confirmText: String = "OK",
         cancelText: String = "Cancel",
         isDestructive: Boolean = false
-    ): Boolean
+    ): Boolean = ask(title, message, confirmText, cancelText, isDestructive)?.confirmed == true
 
-    fun respondToActive(confirmed: Boolean): Boolean
+    fun respondToActive(confirmed: Boolean, byUser: Boolean = true): Boolean
 
     /** Answers the dialog with this [id]. False, with nothing changed, when another one or none is open. */
     fun respond(id: String, confirmed: Boolean): Boolean {
@@ -52,64 +64,60 @@ interface ModalHostState {
         return true
     }
 
-    fun dismissCurrent()
+    /** Closes all dialogs without an answer, because the script that waits for them ends. */
+    fun dismissAll()
 }
 
 /**
  * Default implementation of ModalHostState for managing modal dialogs.
+ * Dialogs wait for each other: an applet cannot close a permission question by opening a dialog of its own.
  */
 class DefaultModalHostState : ModalHostState {
+    private class Open(val request: ConfirmationRequest, val answer: CompletableDeferred<ModalAnswer?>)
+
+    private val queue = MutableStateFlow<List<Open>>(emptyList())
     private val _activeModal = MutableStateFlow<ModalRequest?>(null)
     override val activeModal: StateFlow<ModalRequest?> = _activeModal.asStateFlow()
 
-    override suspend fun showConfirmation(
+    override suspend fun ask(
         title: String,
         message: String,
         confirmText: String,
         cancelText: String,
         isDestructive: Boolean
-    ): Boolean {
-        // Dismiss any previous modal before showing a new one
-        dismissCurrent()
-
-        val deferred = CompletableDeferred<Boolean>()
-        val reqId = "modal_confirm_" + (100000..999999).random()
-        val request = ConfirmationRequest(
-            id = reqId,
-            title = title,
-            message = message,
-            confirmText = confirmText,
-            cancelText = cancelText,
-            isDestructive = isDestructive,
-            onResult = { confirmed ->
-                _activeModal.update { current ->
-                    if (current?.id == reqId) null else current
-                }
-                if (!deferred.isCompleted) {
-                    deferred.complete(confirmed)
-                }
-            }
+    ): ModalAnswer? {
+        val answer = CompletableDeferred<ModalAnswer?>()
+        val open = Open(
+            ConfirmationRequest(
+                id = "modal_confirm_" + (100000..999999).random(),
+                title = title,
+                message = message,
+                confirmText = confirmText,
+                cancelText = cancelText,
+                isDestructive = isDestructive,
+                onResult = { answer.complete(ModalAnswer(it)) }
+            ),
+            answer
         )
-        _activeModal.value = request
-        return deferred.await()
-    }
-
-    override fun respondToActive(confirmed: Boolean): Boolean {
-        val current = _activeModal.value
-        return if (current is ConfirmationRequest) {
-            current.onResult(confirmed)
-            true
-        } else {
-            false
+        answer.invokeOnCompletion { change { it - open } }
+        change { it + open }
+        try {
+            return answer.await()
+        } finally {
+            answer.cancel() // The script may have ended while the dialog was open.
         }
     }
 
-    override fun dismissCurrent() {
-        val current = _activeModal.value
-        if (current is ConfirmationRequest) {
-            current.onResult(false)
-        } else {
-            _activeModal.value = null
-        }
+    private fun change(update: (List<Open>) -> List<Open>) {
+        queue.update(update)
+        do {
+            val first = queue.value.firstOrNull()
+            _activeModal.value = first?.request
+        } while (queue.value.firstOrNull() !== first)
     }
+
+    override fun respondToActive(confirmed: Boolean, byUser: Boolean): Boolean =
+        queue.value.firstOrNull()?.answer?.complete(ModalAnswer(confirmed, byUser)) == true
+
+    override fun dismissAll() = queue.value.forEach { it.answer.complete(null) }
 }

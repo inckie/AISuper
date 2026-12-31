@@ -4,6 +4,8 @@ import com.damn.aisuper.engine.createAppJSEngine
 import com.damn.aisuper.headless.HeadlessSessionManager
 import com.damn.aisuper.headless.HeadlessSessionSnapshot
 import com.damn.aisuper.headless.RemoteAppletClient
+import com.damn.aisuper.permissions.Grant
+import com.damn.aisuper.permissions.MemoryPermissionStore
 import com.damn.aisuper.runtime.Applet
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.server.engine.embeddedServer
@@ -22,6 +24,7 @@ import kotlin.test.assertNull
 
 /** Starts the real server on a free port and talks to it over HTTP. */
 class AppletApiTest {
+    private val permissions = MemoryPermissionStore()
     private val files = mapOf(
         "applet.json" to """{"id":"t","name":"T","entryFeature":"main","defaultStyle":"s",
             "styles":{"s":{"name":"S","file":"style.json"}},
@@ -37,6 +40,9 @@ class AppletApiTest {
                 var ok = await confirm({ title: "Delete?", message: "Sure?", confirmText: "OK", cancelText: "Cancel", isDestructive: true });
                 setValue("out", ok === true ? "deleted" : ok === false ? "kept" : "odd");
             }""",
+        "geo.json" to """{"id":"g","name":"Map","entryFeature":"geo",
+            "features":{"geo":{"layout":"layout.json","script":"geo.js","modules":[{"type":"geolocation","name":"geo"}]}}}""",
+        "geo.js" to """async function initialize() { setValue("out", await geoRequestPermission()); }""",
         "ask.js" to """async function initialize() { setValue("out", (await confirm("Start?")) ? "started" : "stopped"); }""",
     )
 
@@ -73,6 +79,19 @@ class AppletApiTest {
         client.events(created.id).first { it.values["out"] == JsonPrimitive("started") }
     }
 
+    @Test
+    fun aPermissionIsAskedInADialogAndCanBeChangedLater() = withServer { client ->
+        val created = client.createSession("geo.json")
+        val dialog = assertNotNull(created.state.modal)
+        assertEquals("\"Map\" wants to use your location.", dialog.message)
+        client.respondModal(created.id, dialog.id, true)
+        client.events(created.id).first { it.values["out"] == JsonPrimitive(true) }
+
+        assertEquals(Grant.ALLOW, client.permissions().single().permissions.single().grant)
+        assertEquals(Grant.DENY, client.setPermission("g", "location", Grant.DENY).single().permissions.single().grant)
+        assertEquals(JsonPrimitive(false), client.createSession("geo.json").state.values["out"])
+    }
+
     /** The web client is checked against the same file in client-react/tests. */
     @Test
     fun theRecordedMessageIsWhatTheServerSends() = withServer { client ->
@@ -88,10 +107,10 @@ class AppletApiTest {
     private fun withServer(test: suspend (RemoteAppletClient) -> Unit) = runBlocking {
         var next = 0
         val manager = HeadlessSessionManager(
-            appletFactory = { Applet(engineFactory = { createAppJSEngine("test:$it") }, resourceLoader = { path -> files.getValue(path).encodeToByteArray() }) },
+            appletFactory = { Applet(engineFactory = { createAppJSEngine("test:$it") }, resourceLoader = { path -> files.getValue(path).encodeToByteArray() }, permissionStore = permissions) },
             idFactory = { "s${next++}" }
         )
-        val server = embeddedServer(Netty, port = 0, host = "127.0.0.1") { appletApi(manager, "applet.json") }.start()
+        val server = embeddedServer(Netty, port = 0, host = "127.0.0.1") { appletApi(manager, "applet.json", permissions) }.start()
         try {
             withTimeout(30_000) { test(RemoteAppletClient("http://127.0.0.1:${server.engine.resolvedConnectors().first().port}")) }
         } finally {

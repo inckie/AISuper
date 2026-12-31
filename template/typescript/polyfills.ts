@@ -294,9 +294,9 @@ async function httpGetPolyfill(url: string): Promise<string> {
  */
 function registerExportsPolyfill(
   moduleName: string,
-  functionNames: string[]
+  functions: unknown[]
 ): void {
-  console.log(`[Mock] Registered module "${moduleName}" with functions:`, functionNames);
+  console.log(`[Mock] Registered module "${moduleName}" with functions:`, functions);
 }
 
 const mockValues: Record<string, any> = {};

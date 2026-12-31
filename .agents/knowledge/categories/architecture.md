@@ -3,7 +3,7 @@ categories:
 - system-overview
 created: '2026-06-20T04:51:16.720690+00:00'
 id: architecture
-modified: '2026-12-25T08:19:12.375844+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - architecture
 - system-design
@@ -31,6 +31,9 @@ Documents the type-safe, scope-isolated dual-storage system (`APPLET`, `FEATURE`
 
 ### [[tinyjs-runtime|TinyJS Pure JavaScript Runtime Architecture]]
 A dedicated category and technical overview of the standalone, zero-JVM runtime built on `txiki.js v26.11.0` (QuickJS-ng + libuv) and WebView2. Documents isolate sandboxing, SharedArrayBuffer synchronous RPC, and child subsystem source modules.
+
+### [[applet-permissions|Applet Permissions]]
+How modules mark functions as sensitive or destructive, when the user is asked, and where the choices are kept.
 
 ### [[modal-dialog-system|Modal Dialog and Confirmation System]]
 The decoupled, awaitable, and non-cancellable modal confirmation subsystem used across KMP, CUI/Kotlin/Native, and TinyJS runtimes to ensure security-critical user confirmation before executing protected actions.

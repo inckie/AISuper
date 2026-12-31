@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-26T03:20:00+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - skills
 - mcp
@@ -39,6 +39,8 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `applet_reload` | None | Reloads the applet (from disk on desktop, from the in-memory overlay on Android). Call this after editing files. |
 | `feature_launch` | `featureId` | Navigates to a specific feature. |
 | `action_send` | `action`, `args` (array) | Triggers a JS function in the current feature. |
+| `modules_list` | None | Describes the functions of the running feature's modules: parameters, and whether they are sensitive or destructive. |
+| `module_call` | `method` (`module.function`), `params` (object) | Calls one of them with the applet's own permissions, see [[applet-permissions]]. |
 | `values_get` | None | Returns all current feature state variables. |
 | `storage_get` | `scope`, `key`, `persistent`, `module` | Reads a value that the running feature's script or a module saved. See section 5. |
 | `storage_set` | `scope`, `key`, `value`, `persistent`, `module` | Saves a value where the script or the module finds it. |

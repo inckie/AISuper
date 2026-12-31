@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:28.009872+00:00'
 id: applet-developer-skill
-modified: '2026-12-18T05:49:14.405194+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - skills
 - development
@@ -55,6 +55,7 @@ As an applet developer, you should rely entirely on these defined interfaces rat
 - **Modal Dialogs & Confirmations**: See [[modal-dialog-system|Modal Dialog and Confirmation System]] for awaitable, non-cancellable user confirmations via `await confirm(...)` or `await showConfirmation(...)`.
 - **Widget Types**: Use `template/applet/types/layout-types.ts` as the absolute source of truth for allowed widget properties. **Do not invent non-existing properties.**
 - **Runtime Native APIs**: See `template/typescript/types/runtime-globals.d.ts` for globally injected functions available in your applet's JS environment (e.g., `setValue`, `getValue`, `httpGet`, `persistentStorageGet`, `getPresentationMode`, `setWidgetLayout`, `setTileReport`).
+- **Permissions**: See [[applet-permissions|Applet Permissions]] for what the user is asked about, and how a module marks its functions.
 - **JS Module Creation**: See [[js-modules-creation-skill|JS Modules Creation Skill]] for critical guidelines on engine quirks (e.g., avoiding `switch` statements) and writing safe TS/JS modules.
 - **Interactive Execution**: See [[ai-harness-skill|AI Harness Skill]] for using the MCP to interactively test, debug, and reload applets.
 

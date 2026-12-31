@@ -11,7 +11,10 @@ import com.damn.aisuper.headless.HeadlessSessionManager
 import com.damn.aisuper.headless.HeadlessSessionSnapshot
 import com.damn.aisuper.headless.ModalResponseRequest
 import com.damn.aisuper.headless.ModuleCommandRequest
+import com.damn.aisuper.headless.SetPermissionRequest
 import com.damn.aisuper.headless.SetValueRequest
+import com.damn.aisuper.permissions.PermissionStore
+import com.damn.aisuper.permissions.SavedPermissions
 import com.damn.aisuper.runtime.Applet
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -57,7 +60,11 @@ fun main(args: Array<String>) {
     embeddedServer(Netty, port = 8080, host = "0.0.0.0") { appletApi(manager, defaultEntryPath) }.start(wait = true)
 }
 
-internal fun Application.appletApi(manager: HeadlessSessionManager, defaultEntryPath: String) {
+internal fun Application.appletApi(
+    manager: HeadlessSessionManager,
+    defaultEntryPath: String,
+    permissions: PermissionStore = SavedPermissions
+) {
     install(CallLogging)
     install(ContentNegotiation) {
         json(Json {
@@ -84,6 +91,17 @@ internal fun Application.appletApi(manager: HeadlessSessionManager, defaultEntry
     routing {
         get("/health") {
             call.respond(mapOf("ok" to true))
+        }
+
+        /** The permission screen: every applet that has run, its modules and the user's choices. */
+        get("/permissions") {
+            call.respond(permissions.list())
+        }
+
+        post("/permissions") {
+            val request = call.receive<SetPermissionRequest>()
+            permissions.setGrant(request.appletId, request.permission, request.grant)
+            call.respond(permissions.list())
         }
 
         route("/sessions") {

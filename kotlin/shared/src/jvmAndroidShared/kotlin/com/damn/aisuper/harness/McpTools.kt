@@ -1,9 +1,15 @@
 package com.damn.aisuper.harness
 
+import com.damn.aisuper.rpc.RpcCallContext
 import com.damn.aisuper.rpc.RpcMethod
 import com.damn.aisuper.rpc.RpcParam
+import com.damn.aisuper.rpc.RpcParams
+import com.damn.aisuper.rpc.RpcResult
+import com.damn.aisuper.rpc.RpcRouter
+import com.damn.aisuper.rpc.RpcScope
 import com.damn.aisuper.rpc.RpcService
 import com.damn.aisuper.rpc.SurfaceKind
+import com.damn.aisuper.rpc.SurfaceRegistry
 import com.damn.aisuper.runtime.Applet
 import com.damn.aisuper.storage.StateStorage
 import com.damn.aisuper.storage.StorageScope
@@ -356,14 +362,43 @@ class HarnessSurface(
         }
     }
 
-    @RpcMethod(name = "modal_respond", description = "Responds to the currently active modal dialog")
+    @RpcMethod(name = "modal_respond", description = "Responds to the currently active modal dialog. A permission allowed this way counts until the applet restarts")
     fun modalRespond(
         @RpcParam(name = "confirm", description = "Whether to confirm (true) or cancel (false)") confirm: Boolean = true
     ): JsonElement {
-        val handled = applet.modalHost.respondToActive(confirm)
+        val handled = applet.modalHost.respondToActive(confirm, byUser = false)
         return buildJsonObject {
             put("success", handled)
             put("message", if (handled) "Responded to modal: $confirm" else "No active modal found")
+        }
+    }
+
+    @RpcMethod(
+        name = "modules_list",
+        description = "Lists the modules of the current feature: what their functions do, their parameters, and which are sensitive or destructive",
+        readOnly = true
+    )
+    fun modulesList(): JsonElement = buildJsonArray {
+        applet.currentFeature.value?.moduleDescriptions().orEmpty().forEach { module ->
+            add(JsonObject(module.toJson().filterKeys { it in listOf("name", "description", "methods") }))
+        }
+    }
+
+    @RpcMethod(
+        name = "module_call",
+        description = "Calls a function of a module, see modules_list. A protected function opens the same permission dialog as for the applet"
+    )
+    suspend fun moduleCall(
+        @RpcParam(name = "method", description = "Name as module.function") method: String,
+        @RpcParam(name = "params", description = "Arguments by name", required = false) params: JsonObject? = null
+    ): JsonElement {
+        val permissions = applet.permissions ?: throw IllegalStateException("No applet is running")
+        val surfaces = SurfaceRegistry()
+        applet.currentFeature.value?.moduleSurfaces().orEmpty().forEach(surfaces::register)
+        val context = RpcCallContext(caller = "harness", authorize = permissions::authorize)
+        return when (val result = RpcRouter(surfaces).call(method, RpcParams.fromNullableObject(params), RpcScope.ALL, context)) {
+            is RpcResult.Success -> result.data
+            is RpcResult.Error -> throw IllegalStateException(result.message)
         }
     }
 

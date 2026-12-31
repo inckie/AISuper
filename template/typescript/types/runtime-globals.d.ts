@@ -1,5 +1,30 @@
 // Core Module Registration
-declare function registerExports(moduleName: string, functionNames: string[]): void;
+/** Tells users and AI tools what an exported function does. */
+interface ExportedFunction {
+    name: string;
+    description?: string;
+    parameters?: Array<{
+        name: string;
+        type: "string" | "number" | "integer" | "boolean" | "object" | "array";
+        description?: string;
+        /** True when left out. */
+        required?: boolean;
+        enum?: string[];
+    }>;
+    /** What the function answers. */
+    returns?: string;
+    /** True for a function that changes nothing. */
+    readOnly?: boolean;
+    /**
+     * When the user is asked before the function runs: "sensitive" once, "destructive" every time.
+     * Refused calls answer { success: false, error }.
+     */
+    sensitivity?: "normal" | "sensitive" | "destructive";
+    /** Functions of this module with the same name here are allowed together. */
+    permission?: string;
+}
+/** Each function by its name, or by an object that also describes it. */
+declare function registerExports(moduleName: string, functions: Array<string | ExportedFunction>): void;
 
 // HTTP Module (Native)
 declare function httpGet(url: string, headers?: Record<string, string>): Promise<string>;

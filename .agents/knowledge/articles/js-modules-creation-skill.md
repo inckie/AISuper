@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:58.173333+00:00'
 id: js-modules-creation-skill
-modified: '2026-12-25T23:07:01.131079+00:00'
+modified: '2026-12-31T08:00:00.000000+00:00'
 tags:
 - skills
 - js-modules
@@ -25,6 +25,7 @@ This note captures the repeatable workflow for adding or debugging JS modules in
 
 - A module script must call:
   - `registerExports("<moduleId>", ["fn1", "fn2", ...])`
+  - An entry can also be an object that describes the function: `{ name, description, parameters, returns, readOnly, sensitivity, permission }`. Users and AI tools see it, and `sensitivity` makes the host ask first. See [[applet-permissions]].
 - `JsModuleRuntime` creates feature-callable proxies as:
   - `<moduleId>_<exportName>()`  ← **flat global function, NOT `moduleId.exportName()`**
 - Example:

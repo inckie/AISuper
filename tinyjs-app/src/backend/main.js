@@ -23,6 +23,7 @@
  */
 import { AppletSession } from './applet_session.js';
 import { resolveAppletManifest } from './applet_resolver.js';
+import { savedPermissions } from './permission_file.js';
 
 let appInstance = null;
 let currentSession = null;
@@ -36,6 +37,7 @@ async function loadAppletFromPath(targetPath) {
   // Close previous session if any
   if (currentSession) {
     try {
+      sessions.delete(currentSession.sessionId);
       currentSession.close();
     } catch (_) {}
     currentSession = null;
@@ -48,9 +50,17 @@ async function loadAppletFromPath(targetPath) {
     }
   }, appInstance);
 
-  await session.load();
+  // Before load(): the applet can ask for a permission while it starts, and the answer needs the session.
   currentSession = session;
   sessions.set(sessionId, session);
+  try {
+    await session.load();
+  } catch (err) {
+    sessions.delete(sessionId);
+    if (currentSession === session) currentSession = null;
+    session.close();
+    throw err;
+  }
 
   const state = session.getSnapshot('initial');
   if (appInstance) {
@@ -121,6 +131,16 @@ export const api = {
       throw new Error(`Session '${sessionId}' not found.`);
     }
     return session.getSnapshot('moduleCommand');
+  },
+
+  /** The permission screen: every applet that has run, its modules and the user's choices. */
+  async getPermissions() {
+    return savedPermissions().list();
+  },
+
+  async setPermission({ appletId, permission, grant }) {
+    await savedPermissions().setGrant(appletId, permission, grant);
+    return savedPermissions().list();
   },
 
   async respondModal({ sessionId, id, confirmed }) {

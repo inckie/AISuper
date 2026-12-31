@@ -1,3 +1,4 @@
+import type { AppletPermissionList, Grant } from '@aisuper/rpc-core';
 import type { CreateSessionResponse, HeadlessSessionSnapshot, JsonValue } from '@aisuper/applet-web-runtime';
 
 const parseResponse = async <T>(response: Response): Promise<T> => {
@@ -109,6 +110,21 @@ export const serverApi = {
       command,
       args
     });
+  },
+
+  async permissions(baseUrl: string): Promise<AppletPermissionList[]> {
+    if (typeof window !== 'undefined' && (window as any).tiny?.api) {
+      return (window as any).tiny.api.call('getPermissions');
+    }
+    return parseResponse<AppletPermissionList[]>(await fetch(`${baseUrl}/permissions`));
+  },
+
+  async setPermission(baseUrl: string, appletId: string, permission: string, grant: Grant): Promise<AppletPermissionList[]> {
+    const change = { appletId, permission, grant };
+    if (typeof window !== 'undefined' && (window as any).tiny?.api) {
+      return (window as any).tiny.api.call('setPermission', change);
+    }
+    return postJson<AppletPermissionList[]>(`${baseUrl}/permissions`, change);
   },
 
   async respondModal(
