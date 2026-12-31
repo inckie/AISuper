@@ -1,0 +1,43 @@
+{
+  "layout": {
+    "type": "Column",
+    "fillMaxSize": true,
+    "children": [
+      {
+        "type": "Row",
+        "fillMaxWidth": true,
+        "children": [
+          {
+            "type": "Button",
+            "text": "<< Back",
+            "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNSAxOGwtNi02IDYtNiI+PC9wYXRoPjwvc3ZnPg==",
+            "action": "launch:menu"
+          },
+          { "type": "Text", "text": "Device Demo", "weight": 1, "classes": ["header_text"] }
+        ]
+      },
+      {
+        "type": "Column",
+        "weight": 1,
+        "fillMaxWidth": true,
+        "isScrollable": true,
+        "classes": ["screen"],
+        "children": [
+          { "type": "Text", "text": "Battery", "classes": ["section_title"] },
+          { "type": "Text", "id": "battery", "text": "", "classes": ["body_text"] },
+          { "type": "Text", "text": "Locale", "classes": ["section_title"] },
+          { "type": "Text", "id": "locale", "text": "", "classes": ["body_text"] },
+          { "type": "Text", "text": "Device theme", "classes": ["section_title"] },
+          { "type": "Text", "id": "deviceTheme", "text": "", "classes": ["body_text"] },
+          { "type": "Text", "text": "Network", "classes": ["section_title"] },
+          { "type": "Text", "id": "network", "text": "", "classes": ["body_text"] },
+          { "type": "Button", "text": "Refresh", "action": "refresh", "fillMaxWidth": true, "classes": ["menu_button"] },
+          { "type": "Text", "text": "Clipboard", "classes": ["section_title"] },
+          { "type": "TextField", "id": "clipboardText", "hint": "Text to copy", "fillMaxWidth": true },
+          { "type": "Button", "text": "Copy", "action": "copyText", "fillMaxWidth": true, "classes": ["menu_button"] },
+          { "type": "Text", "id": "copyResult", "text": "", "classes": ["body_text"] }
+        ]
+      }
+    ]
+  }
+}
