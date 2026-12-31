@@ -72,6 +72,10 @@ Exports 7 flat `@CName` functions:
 
 To eliminate torn intermediate snapshots when switching features, `feature.values` and `feature.layoutRoot` are combined inside a single `applet.currentFeature.flatMapLatest { ... }` and filtered for `featureId.isNotEmpty() && layout != null`.
 
+**Strings across the ABI**: a pointer is valid only during the call that passes it, in both directions. The core copies its arguments before it returns, and `CoreBridge` copies each snapshot, error and path inside the callback.
+
+**JS objects**: `quickjs-kt` 1.1.4 and 1.1.5 write 8 bytes past an allocation on Kotlin/Native whenever they convert a plain JS object. `QuickJsKtEngine` therefore passes objects as Maps (`toHost.kt`). A promise rejected with a plain object still reaches the faulty code, until the library is fixed.
+
 ### 3.3. Release Symbol Stripping
 `kotlin/native-bridge/build.gradle.kts` hooks `linkTaskProvider` for `NativeBuildType.RELEASE` (configuration-cache compatible) to run Konan's `strip.exe --strip-unneeded` on `mingwX64` (`strip -x` on macOS, `strip --strip-unneeded` elsewhere), shrinking `aisuper_core.dll` from ~12.5 MB to ~9.3 MB with zero COFF symbols while keeping all 7 `@CName` DLL exports intact.
 

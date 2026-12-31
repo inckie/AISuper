@@ -30,7 +30,7 @@ internal suspend fun QuickJs.defineSetTimeout(): Cleanup {
         scope.launch {
             delay(millis)
             try {
-                evaluate<Any?>("await _fireTimeout($id)")
+                evaluate<Any?>("await _fireTimeout($id); undefined")
             } catch (e: Exception) {
                 Logger.e("JS", "TimeoutError", throwable = e) { "id=$id message=${e.message}" }
             }
