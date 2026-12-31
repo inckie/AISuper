@@ -55,6 +55,7 @@ A permission of a JS module gets the name of the module in front, so an applet c
 
 - On the screen, each permission is `Allow`, `Ask` or `Don't allow`. A change counts at once, also for a running applet.
 - Choices belong to the applet's `id`. Another applet with the same `id` inherits them.
+- In the Android and desktop app the screen is in Settings. In the applet list on Android, the menu of an applet opens its own page.
 - An applet appears on the screen once it has run.
 - Android widgets cannot ask. What is not allowed yet is refused there, so the user allows it once in the app.
 - Clients without a permission screen (the C++ client and the terminal client) never make a refusal final.

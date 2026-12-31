@@ -7,5 +7,8 @@ async function show(answer) {
 
 async function shareNotes() { await show(await notes_share("Bob")); }
 async function clearNotes() { await show(await notes_clear()); }
-async function locate() { await show(await geoGetCurrent()); }
+async function locate() {
+  await geoRequestPermission(); // The phone has a question of its own the first time
+  await show(await geoGetCurrent());
+}
 async function load() { await show((await httpGet("https://example.com")).slice(0, 80)); }

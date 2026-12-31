@@ -24,7 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.damn.aisuper.permissions.AppletPermissionList
@@ -37,19 +39,26 @@ import com.damn.aisuper.rpc.Sensitivity
 import com.damn.aisuper.rpc.SurfaceDescriptor
 import kotlinx.coroutines.launch
 
-/** What each applet may do, and what its modules offer. */
+/**
+ * What each applet may do, and what its modules offer.
+ *
+ * @param appletId Shows only this applet, without the list.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun PermissionsScreen(onClose: () -> Unit, store: PermissionStore = SavedPermissions) {
+fun PermissionsScreen(onClose: () -> Unit, appletId: String? = null, store: PermissionStore = SavedPermissions) {
     var applets by remember { mutableStateOf<List<AppletPermissionList>?>(null) }
-    var openId by remember { mutableStateOf<String?>(null) }
+    var openId by remember { mutableStateOf(appletId) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(store) { applets = store.list() }
     val open = applets?.find { it.id == openId }
+    val goBack = { if (openId == null || appletId != null) onClose() else openId = null }
+    BackHandler(onBack = goBack)
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (open == null) onClose() else openId = null }) { Text("\u2190 Back") }
+                TextButton(onClick = goBack) { Text("\u2190 Back") }
                 Text(open?.name ?: "Applet permissions", style = MaterialTheme.typography.titleSmall)
             }
             HorizontalDivider()
@@ -74,6 +83,7 @@ fun PermissionsScreen(onClose: () -> Unit, store: PermissionStore = SavedPermiss
                             module.methods.forEach { MethodRow(it) }
                         }
                     }
+                    appletId != null -> if (applets != null) Text("This applet has not run yet. Open it once to see its permissions.")
                     applets?.isEmpty() == true -> Text("No applet has run yet. An applet appears here once you open it.")
                     else -> applets?.forEach { applet ->
                         Column(modifier = Modifier.fillMaxWidth().clickable { openId = applet.id }.padding(vertical = 4.dp)) {

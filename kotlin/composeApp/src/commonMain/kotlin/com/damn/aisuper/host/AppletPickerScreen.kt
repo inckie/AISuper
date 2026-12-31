@@ -70,6 +70,11 @@ fun AppletPickerScreen(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var permissionsOf by remember { mutableStateOf<String?>(null) }
+    permissionsOf?.let { id ->
+        PermissionsScreen(onClose = { permissionsOf = null }, appletId = id)
+        return
+    }
     var showNewDialog by remember { mutableStateOf(false) }
     if (showNewDialog) {
         NewAppletDialog(
@@ -241,7 +246,8 @@ fun AppletPickerScreen(
                                 AppletEntryCard(
                                     entry = entry,
                                     onClick = { hostActions.openApplet(entry) },
-                                    editActions = hostActions.takeIf { hostState.canEditApplets }
+                                    editActions = hostActions.takeIf { hostState.canEditApplets },
+                                    onPermissions = { permissionsOf = entry.id }
                                 )
                             }
                         }
@@ -291,8 +297,9 @@ fun AppletPickerScreen(
 private fun AppletEntryCard(
     entry: AppletEntry,
     onClick: () -> Unit,
-    /** Non-null adds a menu with AI editing, packing and data backup. */
-    editActions: AppletHostActions? = null
+    /** Non-null adds a menu with AI editing, permissions, packing and data backup. */
+    editActions: AppletHostActions? = null,
+    onPermissions: () -> Unit
 ) {
     val badgeColor = badgePalette[abs(entry.id.hashCode()) % badgePalette.size]
     val initials = entry.name
@@ -373,13 +380,13 @@ private fun AppletEntryCard(
                 )
             }
 
-            if (editActions != null) AppletEntryMenu(entry, editActions)
+            if (editActions != null) AppletEntryMenu(entry, editActions, onPermissions)
         }
     }
 }
 
 @Composable
-private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
+private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions, onPermissions: () -> Unit) {
     val isZip = entry.sourceKind == AppletSourceKind.ZIP
     val packLabel = if (isZip) "Unpack to folder" else "Pack to zip"
     var expanded by remember { mutableStateOf(false) }
@@ -396,6 +403,10 @@ private fun AppletEntryMenu(entry: AppletEntry, actions: AppletHostActions) {
             DropdownMenuItem(text = { Text("Edit with AI") }, onClick = {
                 expanded = false
                 actions.editWithAi(entry)
+            })
+            DropdownMenuItem(text = { Text("Permissions") }, onClick = {
+                expanded = false
+                onPermissions()
             })
             DropdownMenuItem(text = { Text("Back up data") }, onClick = {
                 expanded = false

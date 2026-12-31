@@ -2,14 +2,14 @@
 var notes = ["Buy milk", "Call Anna"];
 
 registerExports("notes", [
-  { name: "list", description: "Lists the notes", readOnly: true },
+  { name: "list", description: "Lists the notes", parameters: [], readOnly: true },
   {
     name: "share",
     description: "Sends the notes to somebody",
     parameters: [{ name: "to", type: "string", description: "Who gets them" }],
     sensitivity: "sensitive"
   },
-  { name: "clear", description: "Deletes all notes for good", sensitivity: "destructive" }
+  { name: "clear", description: "Deletes all notes for good", parameters: [], sensitivity: "destructive" }
 ]);
 
 function list() { return notes; }
