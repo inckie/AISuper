@@ -4,12 +4,15 @@ kind: task
 parent: AIS-39
 position: 1
 title: Answer native calls from mock rules in debug builds
-status: open
+status: done
 priority: normal
 duration: 3
 acceptance: |-
   - A sample applet runs without a network, and shows its error state when a rule forces a failure.
   - Release builds contain no way to add a rule.
+actual_start: '2026-12-31'
+actual_finish: '2026-12-31'
+progress: 100
 created_at: '2026-12-25T22:11:20+00:00'
 created_by: claude-code
 ---

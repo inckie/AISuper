@@ -4,9 +4,12 @@ kind: feature
 parent: AIS-36
 position: 2
 title: Mock rules for native calls
-status: open
+status: done
 priority: normal
 summary_basis: 5758bcd18415
+actual_start: '2026-12-31'
+actual_finish: '2026-12-31'
+progress: 100
 created_at: '2026-12-25T22:11:20+00:00'
 created_by: claude-code
 depends_on:

@@ -2,6 +2,7 @@ package com.damn.aisuper.permissions
 
 import com.damn.aisuper.engine.createAppJSEngine
 import com.damn.aisuper.modal.ConfirmationRequest
+import com.damn.aisuper.modules.MockRegistry
 import com.damn.aisuper.runtime.Applet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,17 @@ class ProtectedModulesTest {
         assertEquals("false", call("locate", false, "geo"))
         store.setGrant("t", "network", Grant.DENY)
         assertEquals(JsonPrimitive("""{"status":0,"error":"Permission denied by the user"}""").toString(), call("load", null, "http"))
+    }
+
+    /** A mock rule takes the place of the device, not of the user. */
+    @Test
+    fun aMockRuleAnswersOnlyAfterTheQuestion() {
+        val locate: suspend (Applet, suspend (String, Boolean?, String) -> String?, Boolean) -> String? = { applet, call, answer ->
+            applet.mocks = MockRegistry().also { it.inject("geoRequestPermission", result = JsonPrimitive("mocked")) }
+            call("locate", answer, "geo")
+        }
+        run { applet, call -> assertEquals("false", locate(applet, call, false)) }
+        run { applet, call -> assertEquals("\"mocked\"", locate(applet, call, true)) }
     }
 
     @Test

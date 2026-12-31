@@ -1,0 +1,42 @@
+{
+  "about": "Mock rules, the same in every core. A case is one of core-cases.json with `mocks`: rules that answer native calls. They need no network: a call that no rule answers fails.",
+  "cases": [
+    {
+      "name": "the newest rule with matching arguments answers",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "http", "name": "http" }] } },
+      "files": {
+        "main.js": [
+          "async function initialize() {",
+          "  setValue('list', await httpGet('https://a.test/list', { Accept: 'json', Extra: 'x' }));",
+          "  setValue('other', await httpGet('https://a.test/other'));",
+          "  setValue('post', await httpPost('https://a.test/list', 'text'));",
+          "}"
+        ]
+      },
+      "mocks": [
+        { "target": "httpGet", "result": "any" },
+        { "target": "httpGet", "match": { "url": "https://a.test/list", "headers": { "Accept": "json" } }, "result": "list" },
+        { "target": "httpGet", "match": { "url": "https://a.test/list", "headers": { "Accept": "xml" } }, "result": "wrong" },
+        { "target": "httpPost", "match": { "body": "text" }, "result": "posted" }
+      ],
+      "steps": [
+        { "values": { "list": "list", "other": "any", "post": "posted" } }
+      ]
+    },
+    {
+      "name": "a rule can fail a call once",
+      "features": { "main": { "script": "main.js", "modules": [{ "type": "os", "name": "os" }] } },
+      "files": {
+        "main.js": [
+          "async function read() { try { return (await osGetBattery()).level; } catch (e) { return 'Failed: ' + e.message; } }",
+          "async function initialize() { setValue('first', await read()); setValue('second', await read()); }"
+        ]
+      },
+      "mocks": [
+        { "target": "osGetBattery", "result": { "success": true, "level": 42, "charging": false } },
+        { "target": "osGetBattery", "error": "Broken battery", "once": true }
+      ],
+      "steps": [{ "values": { "first": "Failed: Broken battery", "second": 42 } }]
+    }
+  ]
+}

@@ -3,6 +3,7 @@ package com.damn.aisuper.runtime
 import com.damn.aisuper.engine.createAppJSEngine
 import com.damn.aisuper.layout.TextWidget
 import com.damn.aisuper.modal.ConfirmationRequest
+import com.damn.aisuper.modules.MockRegistry
 import com.damn.aisuper.permissions.MemoryPermissionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,12 +26,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** Runs the applets of core-cases.json with the real engine. The JavaScript cores run the same file. See [[law-core-contracts]]. */
+/** Runs the applets of core-cases.json and mock-cases.json with the real engine. The JavaScript cores run the same file. See [[law-core-contracts]]. */
 class CoreCasesTest {
     @Test
     fun behavesAsTheSharedCasesSay() = runBlocking {
-        val cases = Json.parseToJsonElement(File("../../packages/rpc-core-ts/tests/core-cases.json").readText()).jsonObject["cases"]!!.jsonArray
-        cases.forEach { run(it.jsonObject) }
+        listOf("core-cases", "mock-cases")
+            .flatMap { Json.parseToJsonElement(File("../../packages/rpc-core-ts/tests/$it.json").readText()).jsonObject["cases"]!!.jsonArray }
+            .forEach { run(it.jsonObject) }
     }
 
     private suspend fun run(case: JsonObject) {
@@ -43,6 +45,15 @@ class CoreCasesTest {
         }.toString()
         val files = case["files"]!!.jsonObject.mapValues { (_, lines) -> lines.jsonArray.joinToString("\n") { it.jsonPrimitive.content } }
         val applet = Applet({ createAppJSEngine("test") }, { (files + ("applet.json" to manifest)).getValue(it).encodeToByteArray() }, permissionStore = MemoryPermissionStore())
+        case["mocks"]?.let { rules ->
+            val mocks = MockRegistry().also { applet.mocks = it }
+            rules.jsonArray.map { it.jsonObject }.forEach {
+                mocks.inject(
+                    it["target"]!!.jsonPrimitive.content, it["match"]?.jsonObject, it["result"], it["error"]?.jsonPrimitive?.content,
+                    it["once"]?.jsonPrimitive?.boolean == true
+                )
+            }
+        }
         try {
             applet.loadApplet("applet.json")
             case["steps"]!!.jsonArray.map { it.jsonObject }.forEachIndexed { index, step ->

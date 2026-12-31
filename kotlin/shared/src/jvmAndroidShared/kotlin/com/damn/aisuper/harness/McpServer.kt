@@ -1,5 +1,6 @@
 package com.damn.aisuper.harness
 
+import com.damn.aisuper.modules.MockRegistry
 import com.damn.aisuper.rpc.ReflectiveRpcSurface
 import com.damn.aisuper.rpc.RpcCallContext
 import com.damn.aisuper.rpc.RpcParams
@@ -68,7 +69,9 @@ class McpServer(
     /** Applet files exposed to `file_*` tools; an [OverlayFs] enables `fs_status`/`fs_commit`/`fs_discard`. */
     val fs: AppletFs,
     /** Manifest path that `applet_reload` loads. */
-    val entryPath: String = "applet.json"
+    val entryPath: String = "applet.json",
+    /** Adds the `mock_*` tools. Leave it out in a release build. */
+    allowMocks: Boolean = false
 ) {
     private var windowFocusHandler: (() -> Unit)? = null
     private var windowResizeHandler: ((Int, Int) -> Unit)? = null
@@ -177,7 +180,9 @@ class McpServer(
     private val harnessSurface = ReflectiveRpcSurface(
         HarnessSurface(applet = applet, scope = scope, logBuffer = logBuffer, server = this)
     )
-    private val rpcRegistry = SurfaceRegistry().apply { register(harnessSurface) }
+    private val mockSurface = if (allowMocks) ReflectiveRpcSurface(MockSurface(MockRegistry().also { applet.mocks = it })) else null
+    private val toolSurfaces = listOfNotNull(harnessSurface, mockSurface)
+    private val rpcRegistry = SurfaceRegistry().apply { toolSurfaces.forEach(::register) }
     private val rpcRouter = RpcRouter(rpcRegistry)
 
     private var engine: io.ktor.server.engine.EmbeddedServer<*, *>? = null
@@ -376,7 +381,7 @@ class McpServer(
     }
 
     fun handleListTools(): JsonObject {
-        val methods = harnessSurface.descriptor().methods.filter { it.exposeInMcp }
+        val methods = toolSurfaces.flatMap { it.descriptor().methods }.filter { it.exposeInMcp }
         return buildJsonObject {
             put("tools", buildJsonArray {
                 methods.forEach { method ->
@@ -405,7 +410,8 @@ class McpServer(
             ?: throw IllegalArgumentException("Missing tool name")
         val args = params["arguments"] as? JsonObject ?: JsonObject(emptyMap())
 
-        val qualified = if (name.contains('.')) name else "${harnessSurface.name}.$name"
+        val surface = toolSurfaces.find { surface -> surface.descriptor().methods.any { it.name == name } } ?: harnessSurface
+        val qualified = if (name.contains('.')) name else "${surface.name}.$name"
         val rpcResult = rpcRouter.call(
             method = qualified,
             params = RpcParams.Named(args),

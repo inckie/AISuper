@@ -1,5 +1,6 @@
 package com.damn.aisuper.modules
 
+import com.damn.aisuper.modules.impl.js.JsModuleRuntime
 import com.damn.aisuper.modules.impl.rpc.DescribableFeatureModule
 import com.damn.aisuper.modules.impl.rpc.FeatureModuleRpcSurface
 import com.damn.aisuper.permissions.AppletPermissions
@@ -102,7 +103,8 @@ class FeatureModuleHost(
     /** Names of the modules in the whole manifest. */
     private val declaredModules: Set<String> = definitions.map { it.name }.toSet(),
     /** They come before [definitions], and win over one with the same name. */
-    private val appletModules: AppletModules? = null
+    private val appletModules: AppletModules? = null,
+    private val mocks: () -> MockRegistry? = { null }
 ) {
     private val ownModules = mutableListOf<FeatureModule>()
     private val modulesByName = mutableMapOf<String, FeatureModule>()
@@ -143,17 +145,20 @@ class FeatureModuleHost(
             val description = "AISuper FeatureModule '${definition.name}' (type='${definition.type}')"
             val baseContext = protect(contextFactory(definition), factory, byFunction)
             descriptions += SurfaceDescriptor(definition.name, description, SurfaceKind.NATIVE_MODULE, methods = methods)
+            // Inside the permission check, and also for the tool module_call.
+            fun mocked(context: FeatureModuleContext) =
+                if (module is JsModuleRuntime) context else context.withMocks(byFunction)
             if (surfaceRegistry != null && definition.type != "rpcSurface") {
                 val surface = FeatureModuleRpcSurface(
                     name = definition.name,
                     description = description,
                     explicitDescriptors = byFunction
                 )
-                module.attach(surface.createCapturingContext(baseContext))
+                module.attach(mocked(surface.createCapturingContext(baseContext)))
                 registeredSurfaces[definition.name] = surface
                 surfaceRegistry.register(surface)
             } else {
-                module.attach(baseContext)
+                module.attach(mocked(baseContext))
             }
             modulesByName[definition.name] = module
         }
@@ -182,6 +187,18 @@ class FeatureModuleHost(
                     if (authorize(method)) callback(args) else factory.denied(name)
                 }
             }
+        }
+    }
+
+    /** Mock rules answer the functions that a module registers here. */
+    private fun FeatureModuleContext.withMocks(methods: Map<String, MethodDescriptor>): FeatureModuleContext {
+        val context = this
+        return object : FeatureModuleContext by context {
+            override suspend fun registerFunction(name: String, callback: (List<JsonElement>) -> JsonElement) =
+                context.registerFunction(name) { args -> mocks()?.answer(name, methods[name], args) ?: callback(args) }
+
+            override suspend fun registerSuspendFunction(name: String, callback: suspend (List<JsonElement>) -> JsonElement) =
+                context.registerSuspendFunction(name) { args -> mocks()?.answer(name, methods[name], args) ?: callback(args) }
         }
     }
 

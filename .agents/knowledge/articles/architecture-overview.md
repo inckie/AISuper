@@ -4,7 +4,7 @@ categories:
 - architecture
 created: '2026-06-20T04:50:15.468213+00:00'
 id: architecture-overview
-modified: '2026-12-31T19:00:00.000000+00:00'
+modified: '2026-12-31T21:10:00.000000+00:00'
 tags:
 - architecture
 - overview
@@ -50,6 +50,7 @@ Reusable protocol, storage, ambient tile, and React web runtime libraries shared
 |---|---|---|
 | `packages/rpc-core` (`:rpc-core`) | Kotlin Multiplatform (`commonMain`) | `rpc/` (`RpcSurface`, `RpcRouter`, `SurfaceRegistry`, `ReflectiveRpcSurface`, `RemoteRpcSurface`, `McpServer`, `RpcTransport`), `toolbox/` (scopes & descriptors), `storage/` (`StateStorage`, `ScopedStateStorage`, `InMemoryStateStorage`, `StorageScope`), `ambient/` (`TileReport`, `TileReportRegistry`) |
 | `packages/rpc-core-ts` (`@aisuper/rpc-core`) | TypeScript | `src/reflection.ts` (TC39 decorator metadata, `TsSurfaceRegistry`, `TsRpcRouter`), `src/transports.ts` (`HttpRpcTransport`, `WebSocketRpcTransport`, `LocalRpcTransport`), `src/appletCore.ts` and `src/appletScript.ts` (the JavaScript core that TinyJS and FluentOS share), `src/index.ts` |
+| `packages/diagnostics-ts` (`@aisuper/diagnostics`) | TypeScript | `src/mocking.ts` (mock rules, `@mock`), `src/observability.ts` (`@log`, `@fails`, `Trace`), `src/profiler.ts` (`@profile`). Has no dependencies, so other projects can use it without the applet runtime. |
 | `packages/android-calendar` | Android Kotlin source folder (no Gradle module) | `AndroidCalendar`: `CalendarContract` reads. AISuper `:shared` adds it as a source dir; FluentOS can do the same through its submodule |
 | `packages/applet-web-runtime` (`@aisuper/applet-web-runtime`) | React + TypeScript | `src/types.ts` (layout, confirmation modal, and `TileReport` TS mirrors), `src/layoutUtils.ts`, `src/WidgetRenderer.tsx`, `src/appletLoader.ts`, `src/index.ts` |
 

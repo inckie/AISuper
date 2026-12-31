@@ -3,7 +3,7 @@ categories:
 - applet-developer
 created: '2026-06-20T04:50:22.677893+00:00'
 id: ai-harness-skill
-modified: '2026-12-31T08:00:00.000000+00:00'
+modified: '2026-12-31T21:10:00.000000+00:00'
 tags:
 - skills
 - mcp
@@ -41,6 +41,9 @@ The server code is shared by both platforms: [[src:internals/mcp-server]], [[src
 | `action_send` | `action`, `args` (array) | Triggers a JS function in the current feature. |
 | `modules_list` | None | Describes the functions of the running feature's modules: parameters, and whether they are sensitive or destructive. |
 | `module_call` | `method` (`module.function`), `params` (object) | Calls one of them with the applet's own permissions, see [[applet-permissions]]. |
+| `mock_add` | `target`, `match` (object), `result`, `error`, `once` | Answers a native function without calling it. Debug builds and desktop only, see section 10. |
+| `mock_list` | None | Lists the mock rules, and how many calls each has answered. |
+| `mock_remove` | `id` | Removes a mock rule, or all of them without `id`. |
 | `values_get` | None | Returns all current feature state variables. |
 | `storage_get` | `scope`, `key`, `persistent`, `module` | Reads a value that the running feature's script or a module saved. See section 5. |
 | `storage_set` | `scope`, `key`, `value`, `persistent`, `module` | Saves a value where the script or the module finds it. |
@@ -161,3 +164,20 @@ The **AI** button in the running applet's status bar (also **⋮ > Edit with AI*
 **Gotchas:**
 - The APK must be signed with the same key as the installed app (keystore from `kotlin/local.properties`: `keystore_path`, `keystore_password`, `key_alias`, `key_password`, used for both debug and release), otherwise `adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
 - Release builds use R8: the MCP tools are discovered by annotation reflection, so `androidApp/proguard-rules.pro` keeps the `@RpcService`/`@RpcMethod`/`@RpcParam` annotations and annotated methods. Keep these rules when adding tools.
+
+## 10. Mock rules: run without a network, and force failures
+
+A mock rule answers a native call, such as `httpGet`, `osGetBattery` or `geoGetCurrent`, with a result or an error that you choose. The device and the network are not reached. Rules work for every function in `NativeModules.kt`, but not for storage, dialogs or the functions of JS modules.
+
+```json
+{ "target": "httpGet", "match": { "url": "https://example.com/list.json" }, "result": "{\"items\":[]}" }
+{ "target": "httpGet", "error": "No connection", "once": true }
+```
+
+- `match` names the arguments as `modules_list` does. It needs only a part of them: objects match by the fields that the rule names, arrays by their first elements. Text must be equal.
+- The newest rule that matches wins. A call that no rule matches is a real call.
+- With `error`, the call throws in the script. A real `httpGet` does not throw without a connection: it returns text that starts with `Error:`. Use that text as `result` to test that case.
+- The permission question still comes first. Answer it with `modal_respond`.
+- Rules stay after `applet_reload`, so add them first when the applet loads data at the start. Open the applet again to start without rules.
+
+Release builds have no `mock_*` tools. The Kotlin core has the rules in [[src:internals/mock-registry]]. The JavaScript core takes a registry from a test, in [[src:internals/mock-rules-ts]]. `mock-cases.json` in `packages/rpc-core-ts/tests` is checked against both.

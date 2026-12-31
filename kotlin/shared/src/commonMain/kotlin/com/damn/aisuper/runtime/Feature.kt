@@ -6,6 +6,7 @@ import com.damn.aisuper.ambient.TileReports
 import com.damn.aisuper.engine.AppJSEngine
 import com.damn.aisuper.layout.LayoutRoot
 import com.damn.aisuper.layout.parseLayoutLogged
+import com.damn.aisuper.modules.MockRegistry
 import com.damn.aisuper.modules.AppletModules
 import com.damn.aisuper.modules.FeatureModuleContext
 import com.damn.aisuper.modules.FeatureModuleHost
@@ -62,7 +63,9 @@ class Feature(
     /** Names of the modules in the whole manifest. */
     private val declaredModules: Set<String> = emptySet(),
     /** The modules of the applet itself. They stay when this feature ends. */
-    private val appletModules: AppletModules? = null
+    private val appletModules: AppletModules? = null,
+    /** Rules that answer native calls, see [Applet.mocks]. */
+    private val mocks: () -> MockRegistry? = { null }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -131,7 +134,8 @@ class Feature(
                 surfaceRegistry = surfaceRegistry,
                 permissions = permissions,
                 declaredModules = declaredModules,
-                appletModules = appletModules
+                appletModules = appletModules,
+                mocks = mocks
             )
 
             // Register getValue function for the script to use (SYNC)
