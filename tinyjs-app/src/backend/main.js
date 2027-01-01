@@ -10,11 +10,10 @@
  * Exposes the IPC bridge API between the native system WebView frontend and the QuickJS backend.
  *
  * ## Responsibilities
- * 1. **CLI Argument Processing (`init(app)`)**:
- *    Inspects `tjs.args` for folders, manifests (`applet.json`), or `.zip` archives passed on startup.
- * 2. **Native Drag & Drop Handling (`onOpenFiles(paths, app)`)**:
- *    Invoked by TinyJS launcher when folders or archives are dropped directly onto the window.
- * 3. **Frontend RPC API (`export const api`)**:
+ * 1. **Opening Applets (`onOpenFiles(paths, app)`)**:
+ *    TinyJS calls it for folders, manifests (`applet.json`) and `.zip` archives that are passed on startup or
+ *    dropped onto the window. So `init(app)` must not read `tjs.args`: the applet would start twice.
+ * 2. **Frontend RPC API (`export const api`)**:
  *    - `createSession({ manifestPath })`: Resolves manifest and starts a new session.
  *    - `getState({ sessionId })`: Retrieves current snapshot.
  *    - `sendAction({ sessionId, action, args })`: Dispatches button click or UI action to feature isolate.
@@ -185,16 +184,4 @@ export async function onOpenFiles(paths, app) {
 export function init(app) {
   appInstance = app;
   console.log('[Backend] AISuper Pure JS backend initialized.');
-
-  // Check if CLI arguments were passed directly
-  if (typeof tjs !== 'undefined' && Array.isArray(tjs.args)) {
-    const candidateArgs = tjs.args.slice(1).filter(a => a && !a.startsWith('-') && !a.endsWith('tjs.exe'));
-    if (candidateArgs.length > 0) {
-      const cliPath = candidateArgs[candidateArgs.length - 1];
-      console.log('[Backend] Discovered CLI argument path:', cliPath);
-      loadAppletFromPath(cliPath).catch(err => {
-        console.error('[Backend] Failed to load CLI argument:', err);
-      });
-    }
-  }
 }
