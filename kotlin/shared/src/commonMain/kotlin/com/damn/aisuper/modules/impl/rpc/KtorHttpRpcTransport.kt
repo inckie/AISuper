@@ -1,5 +1,6 @@
 package com.damn.aisuper.modules.impl.rpc
 
+import com.damn.aisuper.modules.impl.http.PlainHttpGuard
 import com.damn.aisuper.rpc.RpcCallContext
 import com.damn.aisuper.rpc.RpcErrorCodes
 import com.damn.aisuper.rpc.RpcParams
@@ -29,7 +30,7 @@ import kotlinx.serialization.json.put
 class KtorHttpRpcTransport(
     private val endpointUrl: String,
     private val customHeaders: Map<String, String> = emptyMap(),
-    private val client: HttpClient = HttpClient(),
+    private val client: HttpClient = HttpClient { install(PlainHttpGuard) },
     private val ownsClient: Boolean = true
 ) : RpcTransport {
 

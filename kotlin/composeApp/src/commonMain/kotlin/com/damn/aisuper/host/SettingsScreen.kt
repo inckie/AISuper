@@ -67,6 +67,7 @@ fun SettingsScreen(
                     Text("What each applet may do, and what its modules offer.", style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = { showPermissions = true }) { Text("Manage permissions") }
                 }
+                hostState.allowHttp?.let { allowed -> AllowHttpCard(allowed, onToggle = { hostActions.setAllowHttp(it) }) }
                 hostState.mcp?.let { mcp -> McpCard(mcp, onToggle = { hostActions.setMcpEnabled(it) }) }
             }
         }
@@ -83,6 +84,20 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             content()
         }
+    }
+}
+
+@Composable
+private fun AllowHttpCard(allowed: Boolean, onToggle: (Boolean) -> Unit) {
+    SettingsCard("Network") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Allow HTTP", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Switch(checked = allowed, onCheckedChange = onToggle)
+        }
+        Text(
+            text = "For servers without HTTPS. Others on the network can read what applets send to them, passwords included.",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 

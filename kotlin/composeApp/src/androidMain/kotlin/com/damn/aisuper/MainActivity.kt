@@ -48,9 +48,11 @@ import com.damn.aisuper.harness.AppletPackaging
 import com.damn.aisuper.host.ActiveAppletSession
 import com.damn.aisuper.host.AppletHostActions
 import com.damn.aisuper.host.AppletHostState
+import com.damn.aisuper.host.PlainHttpSetting
 import com.damn.aisuper.host.SidePaneLayout
 import com.damn.aisuper.host.WindowFold
 import com.damn.aisuper.host.splitPanes
+import com.damn.aisuper.modules.impl.http.PlainHttp
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.damn.aisuper.storage.AppletDataBackup
 import com.damn.aisuper.widget.AISuperWidget
@@ -247,6 +249,11 @@ class MainActivity : ComponentActivity() {
             refreshMcpState()
         }
 
+        override fun setAllowHttp(allowed: Boolean) {
+            PlainHttpSetting.set(this@MainActivity, allowed)
+            hostState = hostState.copy(allowHttp = allowed)
+        }
+
         override fun editWithAi(entry: AppletEntry?) {
             if (entry == null || entry.sourceRef == activeSession?.entry?.sourceRef) openAi() else open(entry) { openAi() }
         }
@@ -338,7 +345,8 @@ class MainActivity : ComponentActivity() {
         hostState = hostState.copy(
             defaultDirectoryLabel = AndroidAppletScanner.getDefaultDirectoryDisplay(this),
             canPinHomeScreenShortcut = AndroidShortcutHelper.canPinShortcuts(this),
-            mcp = mcpHost.state
+            mcp = mcpHost.state,
+            allowHttp = PlainHttp.isAllowed()
         )
 
         val savedRef = savedInstanceState?.getString(STATE_ACTIVE_REF)

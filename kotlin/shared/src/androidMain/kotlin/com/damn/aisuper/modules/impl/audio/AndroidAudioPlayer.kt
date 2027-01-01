@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.damn.aisuper.modules.impl.http.PlainHttpBlockedException
 import com.damn.aisuper.modules.impl.platform.android.AndroidAppContextHolder
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -272,16 +273,7 @@ class AndroidAudioPlayer(
     }
 
     private fun friendlyErrorMessage(error: PlaybackException): String {
-        val causes = generateSequence<Throwable>(error) { it.cause }.toList()
-        val isCleartextBlocked = causes.any {
-            val msg = it.message.orEmpty()
-            msg.contains("Cleartext HTTP", ignoreCase = true) ||
-                msg.contains("not permitted by network security policy", ignoreCase = true)
-        }
-        return if (isCleartextBlocked) {
-            "Cleartext HTTP stream blocked by network policy (${error.errorCodeName})"
-        } else {
-            error.message ?: error.errorCodeName
-        }
+        val blocked = generateSequence<Throwable>(error) { it.cause }.firstOrNull { it is PlainHttpBlockedException }
+        return (blocked ?: error).message ?: error.errorCodeName
     }
 }

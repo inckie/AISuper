@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.damn.aisuper.host.PlainHttpSetting
 import java.io.FileNotFoundException
 import java.io.OutputStream
 import java.util.concurrent.Executors
@@ -21,7 +22,11 @@ class WidgetImageContentProvider : ContentProvider() {
 
     private val executor = Executors.newCachedThreadPool()
 
-    override fun onCreate(): Boolean = true
+    /** Android creates providers before anything else in the process, so no connection can come before the setting. */
+    override fun onCreate(): Boolean {
+        context?.let { PlainHttpSetting.install(it) }
+        return true
+    }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         if (mode != "r") {

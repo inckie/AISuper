@@ -4,6 +4,7 @@ import com.damn.aisuper.harness.McpServer
 import com.damn.aisuper.harness.OverlayFs
 import com.damn.aisuper.util.LogBufferSink
 import com.damn.aisuper.util.LogLevel
+import com.damn.aisuper.modules.impl.http.PlainHttpGuard
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
@@ -74,6 +75,7 @@ object AiClient {
     private val json = Json { ignoreUnknownKeys = true }
     private val http = HttpClient {
         expectSuccess = false
+        install(PlainHttpGuard)
         install(HttpTimeout) {
             requestTimeoutMillis = 180_000
             socketTimeoutMillis = 180_000

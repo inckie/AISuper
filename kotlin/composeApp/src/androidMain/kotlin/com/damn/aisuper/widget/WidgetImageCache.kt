@@ -2,6 +2,7 @@ package com.damn.aisuper.widget
 
 import android.content.Context
 import android.net.Uri
+import com.damn.aisuper.modules.impl.http.PlainHttp
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -116,6 +117,7 @@ object WidgetImageCache {
             if (!isAllowedImageUrl(currentUrl)) {
                 throw SecurityException("Disallowed image URL scheme or host")
             }
+            PlainHttp.check(currentUrl)
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS

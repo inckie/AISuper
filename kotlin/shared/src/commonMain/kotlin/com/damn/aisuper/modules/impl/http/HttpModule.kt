@@ -16,6 +16,7 @@ object HttpComponent {
     private val client = HttpClient {
         expectSuccess = false // Do not throw on non-2xx responses
         install(HttpCookies)
+        install(PlainHttpGuard)
     }
 
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): String {

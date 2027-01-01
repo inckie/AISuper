@@ -25,6 +25,8 @@ data class AppletHostState(
     val statusMessage: String? = null,
     /** null = MCP server not supported on this platform. */
     val mcp: McpUiState? = null,
+    /** Whether applets may use plain HTTP; null = no such setting on this platform. */
+    val allowHttp: Boolean? = null,
     /** AI editing, creating applets, folder/zip conversion, and data backup are available. */
     val canEditApplets: Boolean = false
 )
@@ -41,6 +43,7 @@ interface AppletHostActions {
     fun reloadActiveApplet() {}
     fun clearStatusMessage() {}
     fun setMcpEnabled(enabled: Boolean) {}
+    fun setAllowHttp(allowed: Boolean) {}
 
     /** Opens the AI chat for [entry], or for the running applet when null. */
     fun editWithAi(entry: AppletEntry? = null) {}
