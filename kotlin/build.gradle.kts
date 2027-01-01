@@ -16,3 +16,10 @@ tasks.register("runRelease") {
     description = "Run the release build for the desktop Compose app (delegates to :composeApp:runRelease)"
     dependsOn(":composeApp:runRelease")
 }
+
+// Applets save their values in the home folder. Tests get an empty one, so that they neither read nor change those of the user.
+subprojects {
+    tasks.withType<Test>().configureEach {
+        systemProperty("user.home", temporaryDir.path)
+    }
+}
